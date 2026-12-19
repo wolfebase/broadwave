@@ -46,7 +46,8 @@ const steps: { id: Step; readonly title: string }[] = [
 
 /** First run: find a tuner, then the server finishes setup on its own. */
 export function Setup() {
-  const { devices, channels, settings, rediscover, refresh, saveSettings } = useData();
+  const { devices: knownDevices, channels, settings, rediscover, refresh, saveSettings } = useData();
+  const devices = knownDevices.filter((device) => !device.retired);
   const [step, setStep] = useState<Step>("sources");
   const [address, setAddress] = useState("");
   const [busy, setBusy] = useState(false);

@@ -69,3 +69,20 @@ export function matchesLineup(channel: Channel, query: string): boolean {
   if (/^[\d.-]+$/.test(q)) return channel.displayNumber.startsWith(q) || channel.guideNumber.startsWith(q);
   return [channel.displayName, channel.guideName, channel.guideKey ?? "", channel.network ?? ""].some((text) => text.toLocaleLowerCase().includes(q));
 }
+
+/** Count tuner slots, including the offline subset. A retired device still has a row in Settings. */
+export function lineupCounts(devices: Pick<Device, "retired" | "offline" | "tunerCount">[]) {
+  let tuners = 0;
+  let offline = 0;
+  let sources = 0;
+  for (const device of devices) {
+    if (device.retired) continue;
+    if (device.tunerCount > 0) {
+      tuners += device.tunerCount;
+      if (device.offline) offline += device.tunerCount;
+    } else {
+      sources++;
+    }
+  }
+  return { tuners, offline, sources };
+}

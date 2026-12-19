@@ -32,6 +32,7 @@ export const settingsHubMessages = {
   "sum.themeLight": "Light",
   "sum.themeDark": "Dark",
   "sum.tuners": { zero: "No tuners yet", one: "{count} tuner", other: "{count} tuners" },
+  "sum.sources": { one: "{count} source", other: "{count} sources" },
   "sum.tunersOffline": { one: "{count} offline", other: "{count} offline" },
   "sum.inGuide": "{count} in Guide",
   "sum.channels": { zero: "no channels", one: "{count} channel", other: "{count} channels" },

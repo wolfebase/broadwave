@@ -19,6 +19,7 @@ import { Appearance, accentName } from "./Appearance";
 import { DevicesSection } from "./Devices";
 import { AboutSection, BackupsSection, GuideSection, PlaybackSection, RecordingSection } from "./Settings";
 import { ShareLinks } from "./ShareLinks";
+import { lineupCounts } from "./lineupModel";
 import { isLoopback, sharePageURL, tunerAddress } from "./tunerShare";
 import { Sources } from "./Sources";
 import { Group, SwitchRow } from "./rows";
@@ -134,11 +135,17 @@ export function SettingsPage() {
     backups: h("section.backups"),
     about: h("section.about"),
   };
-  const offline = devices.filter((device) => device.offline).length;
+  const { tuners, offline, sources } = lineupCounts(devices);
   const found = allChannels.filter((c) => c.present && !c.sameAs).length;
   const summaries: Record<SectionId, string> = {
     appearance: h("sum.appearance", { theme: themeWord(), accent: accentName(readAccent()) }),
-    tuners: [h("sum.tuners", devices.length), offline ? h("sum.tunersOffline", offline) : "", h("sum.channels", found), found !== channels.length ? h("sum.inGuide", { count: channels.length }) : ""].filter(Boolean).join(" · "),
+    tuners: [
+      tuners || !sources ? h("sum.tuners", tuners) : "",
+      offline ? h("sum.tunersOffline", offline) : "",
+      sources ? h("sum.sources", sources) : "",
+      h("sum.channels", found),
+      found !== channels.length ? h("sum.inGuide", { count: channels.length }) : "",
+    ].filter(Boolean).join(" · "),
     playback: h("sum.playback", { motion: motionWord(settings.pictureMode), delay: delayWord() }),
     guide: settings.sdUser ? h("sum.guideSd") : settings.guideUrl ? h("sum.guideXmltv") : h("sum.guideTuner"),
     recording: storage ? h("sum.recording", { free: formatBytes(storage.freeBytes) }) : h("sum.recordingUnknown"),

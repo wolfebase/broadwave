@@ -11,7 +11,7 @@
 ### Changed
 
 - For You leads with the teams when the guide supplies a matchup. Sports labels the button for recording one game.
-- On phones, the Library, Storage and cleanup controls have larger touch targets. Settings shows how many channels appear in the guide when that differs from the lineup.
+- On phones, the Library, Storage and cleanup controls have larger touch targets. Settings counts the tuners in each box, excludes retired devices and shows how many channels appear in the guide when that differs from the lineup.
 
 ## 0.20.0 — 2026-12-19
 

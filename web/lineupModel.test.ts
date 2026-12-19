@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lineupRows, matchesLineup, shortTuner, switchPatch } from "./src/features/settings/lineupModel.ts";
+import { lineupCounts, lineupRows, matchesLineup, shortTuner, switchPatch } from "./src/features/settings/lineupModel.ts";
 import { signalWord, tunerHost } from "./src/features/settings/tunerHealth.ts";
 import type { Channel, Device } from "./src/types.ts";
 
@@ -63,4 +63,11 @@ test("a tuner's host drops the scheme and port 80", () => {
   assert.equal(tunerHost("http://192.168.1.252:80/"), "192.168.1.252");
   assert.equal(tunerHost("http://10.0.0.2:5004"), "10.0.0.2:5004");
   assert.equal(tunerHost(undefined), "");
+});
+
+test("the settings summary counts tuner slots, excludes retired boxes and separates streams", () => {
+  const devices = [{ tunerCount: 4 }, { tunerCount: 2, retired: true, offline: true }];
+  assert.deepEqual(lineupCounts(devices), { tuners: 4, offline: 0, sources: 0 });
+  assert.deepEqual(lineupCounts([...devices, { tunerCount: 2, offline: true }, { tunerCount: 0 }]), { tuners: 6, offline: 2, sources: 1 });
+  assert.deepEqual(lineupCounts([{ tunerCount: 0 }]), { tuners: 0, offline: 0, sources: 1 });
 });
