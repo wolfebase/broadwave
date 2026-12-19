@@ -38,6 +38,11 @@ if [ "${FAKE:-}" = 1 ]; then
   done
   BASE=$(sed -n 's/^BASE=//p' "$T/fake.txt")
   CONTROL_PORT=$(sed -n 's/^CONTROL_PORT=//p' "$T/fake.txt")
+  if [[ -z "$BASE" || -z "$CONTROL_PORT" ]]; then
+    echo "Fake tuner did not start" >&2
+    kill "$SRC" 2>/dev/null
+    exit 1
+  fi
   export HDHR_CONTROL_PORT="$CONTROL_PORT"
   HDHR=${BASE#http://}
   NAME="KBWV"
@@ -60,15 +65,36 @@ else
 fi
 SRV=$!
 trap 'kill $SRV $SRC 2>/dev/null; wait 2>/dev/null' EXIT
-sleep 2
 API="http://127.0.0.1:$PORT/api/v1"
+# Hardware encoder probing can take several seconds on a busy machine.
+for _ in $(seq 1 80); do
+  kill -0 "$SRV" 2>/dev/null || { cat "$T/log.txt" >&2; exit 1; }
+  curl -fs --max-time 1 "$API/health" >/dev/null && break
+  sleep 0.25
+done
 if [ "${FAKE:-}" != 1 ]; then
   curl -s -XPOST "$API/sources" -d "{\"kind\":\"link\",\"name\":\"Smoke Broadcast\",\"url\":\"http://127.0.0.1:$SRC_PORT/live.ts\"}" >/dev/null
   curl -s -XPOST "$API/sources" -d "{\"kind\":\"link\",\"name\":\"Smoke Second\",\"url\":\"http://127.0.0.1:$((SRC_PORT + 1))/live.ts\"}" >/dev/null
 fi
-ID=$(curl -s "$API/channels" | python3 -c "import sys,json; print([c['id'] for c in json.load(sys.stdin)['channels'] if c['displayName']=='$NAME'][0])")
-# Another channel for the mosaic: the second link, or the fake's next subchannel.
-ID2=$(curl -s "$API/channels" | python3 -c "import sys,json; print([c['id'] for c in json.load(sys.stdin)['channels'] if c['id']!=$ID][0])")
+# Discovery may finish after the HTTP listener comes up.
+for _ in $(seq 1 40); do
+  CHANNELS=$(curl -fs --max-time 2 "$API/channels") && \
+    IDS=$(printf '%s' "$CHANNELS" | python3 -c '
+import json, sys
+channels = json.load(sys.stdin).get("channels") or []
+first = next((c["id"] for c in channels if c["displayName"] == sys.argv[1]), None)
+second = next((c["id"] for c in channels if c["id"] != first), None)
+if first is None or second is None:
+    sys.exit(1)
+print(first, second)' "$NAME") && break
+  sleep 0.25
+done
+if [[ -z "${IDS:-}" ]]; then
+  echo "Missing test channels on $API" >&2
+  cat "$T/log.txt" >&2
+  exit 1
+fi
+read -r ID ID2 <<<"$IDS"
 fail=0
 check() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; fail=1; fi; }
 

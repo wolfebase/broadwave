@@ -38,7 +38,7 @@ import { channelName } from "../../lib/channelName";
 import { canonicalKey } from "../../lib/tvKey";
 import type { Airing, Channel } from "../../types";
 import { SearchIcon, StarIcon } from "../../ui/icons";
-import { Atsc3Tag, ChannelBadge, Chip, Empty, Progress, RecDot } from "../../ui/primitives";
+import { Atsc3Tag, ChannelBadge, Chip, Progress, RecDot } from "../../ui/primitives";
 import { useScoreMap } from "../sports/scores";
 import { LiveFrame } from "../../ui/LiveFrame";
 import { dayJumpTarget, readGuideFilter, saveGuideFilter, type GuideFilter } from "./prefs";
@@ -49,6 +49,8 @@ const t = bind(guideUiMessages);
 
 // The sheet opens after a cell is chosen, so it stays out of the first script.
 const ProgramSheet = lazy(() => import("./ProgramSheet").then((m) => ({ default: m.ProgramSheet })));
+
+const GuideNotice = lazy(() => import("./GuideNotice"));
 
 type Filter = GuideFilter;
 const MIN = 60_000;
@@ -513,8 +515,11 @@ export function Guide() {
           }}
           compact
         />
-        {noListings ? <NoListings antenna={antenna} /> : null}
-        {rows.length === 0 ? <NoMatch filter={filter} query={query} onClear={clearFilters} /> : null}
+        {noListings || !rows.length ? (
+          <Suspense fallback={null}>
+            <GuideNotice noListings={noListings} antenna={antenna} empty={!rows.length} filter={filter} query={query} onClear={clearFilters} />
+          </Suspense>
+        ) : null}
         <ul className="onnow-list">
           {rows.map((c) => {
             const at = selected;
@@ -578,8 +583,11 @@ export function Guide() {
         onTonight={tonight}
         onDay={jumpToDay}
       />
-      {noListings ? <NoListings antenna={antenna} /> : null}
-      {rows.length === 0 ? <NoMatch filter={filter} query={query} onClear={clearFilters} /> : null}
+      {noListings || !rows.length ? (
+        <Suspense fallback={null}>
+          <GuideNotice noListings={noListings} antenna={antenna} empty={!rows.length} filter={filter} query={query} onClear={clearFilters} />
+        </Suspense>
+      ) : null}
       <div
         ref={scrollRef}
         className="guide-scroll"
@@ -779,58 +787,6 @@ export function Guide() {
           <ProgramSheet {...sheet} onClose={closeSheet} onWatch={watch} />
         </Suspense>
       ) : null}
-    </div>
-  );
-}
-
-const filterWords: Record<Filter, () => string> = {
-  all: () => t("guideUi.nothingHint"),
-  favorites: () => t("guideUi.noFavorites"),
-  recording: () => t("guideUi.noRecording"),
-  sports: () => t("guideUi.noCategory", { category: categoryLabel.sports }),
-  news: () => t("guideUi.noCategory", { category: categoryLabel.news }),
-  movies: () => t("guideUi.noCategory", { category: categoryLabel.movies }),
-  kids: () => t("guideUi.noCategory", { category: categoryLabel.kids }),
-  series: () => t("guideUi.noCategory", { category: categoryLabel.series }),
-  other: () => t("guideUi.nothingHint"),
-};
-
-/** No channel has a listing. Channels still play; the guide needs a listings source. */
-function NoListings({ antenna }: { antenna: boolean }) {
-  return (
-    <div className="banner-update guide-nolistings" role="status">
-      <p>
-        <strong>{t("guideUi.noListingsTitle")}</strong> {antenna ? t("guideUi.noListingsAntenna") : t("guideUi.noListingsHint")}
-      </p>
-      <button type="button" className="btn small" onClick={() => navigate("/settings/guide")}>
-        {t("guideUi.guideSettings")}
-      </button>
-    </div>
-  );
-}
-
-/** A filter or search with no rows says why and offers the way back. */
-function NoMatch({ filter, query, onClear }: { filter: Filter; query: string; onClear: () => void }) {
-  const q = query.trim();
-  return (
-    <div className="guide-empty" role="status">
-      <Empty
-        title={q ? t("guideUi.noMatchQuery", { query: q }) : t("guideUi.nothingMatches")}
-        action={
-          <div className="guide-empty-actions">
-            <button type="button" className="btn primary" onClick={onClear}>
-              {t("guideUi.clear")}
-            </button>
-            {q.length >= 2 ? (
-              <button type="button" className="btn" onClick={() => navigate(`/search?q=${encodeURIComponent(q)}`)}>
-                <SearchIcon /> {t("guideUi.searchEverything")}
-              </button>
-            ) : null}
-          </div>
-        }
-      >
-        {q ? t("guideUi.queryHint") : filterWords[filter]()}
-      </Empty>
     </div>
   );
 }

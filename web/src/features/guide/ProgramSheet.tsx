@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
+import { programSheetMessages } from "../../i18n/messages/programSheet.ts";
 import { guideUiMessages } from "../../i18n/messages/guideUi.ts";
 import { bind } from "../../i18n/runtime.ts";
 import { useData } from "../../app/data";
@@ -18,7 +19,7 @@ import { useAiringDetails } from "./useAiringDetails";
 import { timedLink } from "../schedule/manual";
 import { recordingOn } from "../../lib/recordingOn";
 
-const t = bind(guideUiMessages);
+const t = bind({ ...guideUiMessages, ...programSheetMessages });
 
 type Step = "record" | "series";
 
