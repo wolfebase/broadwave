@@ -17,7 +17,7 @@ import { useHasFrame } from "../../ui/frames";
 import { LiveFrame } from "../../ui/LiveFrame";
 import { Atsc3Tag, ChannelBadge, Empty, LiveDot, Progress } from "../../ui/primitives";
 import { RecordingCard, Shelf } from "../../ui/shelf";
-import { bareDate, isGame } from "../sports/listing";
+import { bareDate, gameHeading, isGame } from "../sports/listing";
 import { gameKey, missingTuners } from "./homeRails";
 import { recordingOn } from "../../lib/recordingOn";
 import "./home.css";
@@ -53,6 +53,7 @@ export function Home() {
     const score = (l: Live) => (l.airing && isGame(l.airing) ? 4 : 0) + (l.channel.favorite ? 2 : 0) + (l.airing ? 1 : 0) + (l.channel.hd ? 0.5 : 0);
     return [...live].sort((a, b) => score(b) - score(a))[0];
   }, [live]);
+  const heading = hero?.cat === "sports" && hero.airing ? gameHeading(hero.airing) : hero?.airing;
   const heroFrame = useHasFrame(hero?.channel.id ?? 0);
 
   // Every channel is on the air, listed or not. A fresh antenna install has no guide yet.
@@ -159,8 +160,8 @@ export function Home() {
               <LiveDot label={t("home.liveNow")} />
               {hero.cat !== "other" ? <span className="hero-cat">{categoryLabel[hero.cat]}</span> : null}
             </div>
-            <h1 className="hero-title">{hero.airing?.title ?? hero.channel.displayName}</h1>
-            {hero.airing?.subtitle ? <p className="hero-sub">{hero.airing.subtitle}</p> : null}
+            <h1 className="hero-title">{heading?.title ?? hero.channel.displayName}</h1>
+            {heading?.subtitle ? <p className="hero-sub">{heading.subtitle}</p> : null}
             <div className="hero-line">
               <ChannelBadge channel={hero.channel} />
               {hero.airing ? (
@@ -176,11 +177,11 @@ export function Home() {
               </button>
               {hero.airing ? (
                 heroRecording ? (
-                  <button type="button" className="btn big" aria-pressed="true" aria-label={actionName(t("home.stopRecording"), hero.airing.title)} onClick={() => void stopRecord(heroRecording.id)}>
+                  <button type="button" className="btn big" aria-pressed="true" aria-label={actionName(t("home.stopRecording"), heading?.title ?? hero.airing.title)} onClick={() => void stopRecord(heroRecording.id)}>
                     <RecordIcon className="tally" /> {t("home.recording")}
                   </button>
                 ) : (
-                  <button type="button" className="btn big" aria-label={actionName(t("home.record"), hero.airing.title)} onClick={() => void record(hero.channel, hero.airing!.title)}>
+                  <button type="button" className="btn big" aria-label={actionName(t("home.record"), heading?.title ?? hero.airing.title)} onClick={() => void record(hero.channel, hero.airing!.title)}>
                     <RecordIcon className="tally" /> {t("home.record")}
                   </button>
                 )
@@ -242,7 +243,7 @@ export function Home() {
             </span>
             {l.airing ? (
               <>
-                <span className="nc-title">{l.airing.title}</span>
+                <span className="nc-title">{l.cat === "sports" ? gameHeading(l.airing).title : l.airing.title}</span>
                 <span className="nc-foot">
                   <Progress value={progress(l.airing, now)} category={l.cat} />
                   <span>{minutesLeft(l.airing, now)}</span>
@@ -262,7 +263,7 @@ export function Home() {
             return (
               <button key={airing.id} type="button" className="sport-card" onClick={() => (liveNow ? player.open(channel) : navigate("/sports"))}>
                 <span className="sc-when">{liveNow ? <LiveDot /> : `${dayLabel(airing.start, now)} · ${timeLabel(airing.start)}`}</span>
-                <span className="sc-title">{airing.title}</span>
+                <span className="sc-title">{gameHeading(airing).title}</span>
                 <ChannelBadge channel={channel} size="sm" />
               </button>
             );
@@ -293,12 +294,13 @@ export function Home() {
           }
         >
           {sports.map(({ channel, airing }) => {
+            const game = gameHeading(airing);
             const liveNow = Date.parse(airing.start) <= now;
             return (
               <button key={airing.id} type="button" className="sport-card" onClick={() => (liveNow ? player.open(channel) : navigate("/sports"))}>
                 <span className="sc-when">{liveNow ? <LiveDot /> : `${dayLabel(airing.start, now)} · ${timeLabel(airing.start)}`}</span>
-                <span className="sc-title">{airing.title}</span>
-                {airing.subtitle && !bareDate(airing.subtitle) ? <span className="sc-sub">{airing.subtitle}</span> : null}
+                <span className="sc-title">{game.title}</span>
+                {game.subtitle && !bareDate(game.subtitle) ? <span className="sc-sub">{game.subtitle}</span> : null}
                 <ChannelBadge channel={channel} size="sm" />
               </button>
             );

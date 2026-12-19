@@ -1,6 +1,9 @@
 import type { Message } from "../runtime.ts";
 
 export const sportsMessages = {
+  "sports.readFailed": "Couldn’t load your teams.",
+  "sports.retry": "Try again",
+  "sports.saveFailed": "Couldn’t save changes for {side}. Try again.",
   "sports.title": "Sports",
   "sports.liveNow": "Live now",
   "sports.today": "Today",

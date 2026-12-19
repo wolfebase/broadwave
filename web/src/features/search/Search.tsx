@@ -93,7 +93,8 @@ export function SearchPage() {
     return () => window.clearTimeout(typing.current);
   }, [initial]);
 
-  const active = q.length >= 2;
+  const [attempt, setAttempt] = useState(0);
+  const active = q.length >= 2 || /^[0-9]$/.test(q);
   const listed = searchRows<SearchAiring, Recording>(
     active && q === resultQuery ? { status: "done", airings, recordings } : { status: "pending" },
   );
@@ -188,8 +189,7 @@ export function SearchPage() {
   }, [initial, layout]);
 
   useEffect(() => {
-    const q = initial.trim();
-    if (q.length < 2) return;
+    if (!active) return;
     let stop = false;
     search(q)
       .then((res) => {
@@ -204,19 +204,19 @@ export function SearchPage() {
         setNote(named.length === 0 && next.airings.length === 0 && next.recordings.length === 0 ? t("search.nothing") : "");
         setResultQuery(q);
       })
-      .catch((err: unknown) => {
+      .catch(() => {
         if (stop) return;
         const next = searchRows<SearchAiring, Recording>({ status: "error" });
         setAirings(next.airings);
         setRecordings(next.recordings);
         setChannelHits([]);
-        setNote(err instanceof Error ? err.message : t("search.failed"));
+        setNote(t("search.failed"));
         setResultQuery(q);
       });
     return () => {
       stop = true;
     };
-  }, [initial]);
+  }, [active, q, attempt]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -250,7 +250,10 @@ export function SearchPage() {
       </form>
       {active && q === resultQuery && note && note !== t("search.nothing") ? (
         <p className="hint" role={noteTone(note)}>
-          {note}
+          {note}{" "}
+          <button type="button" className="btn small" onClick={() => setAttempt((n) => n + 1)}>
+            {t("search.retry")}
+          </button>
         </p>
       ) : null}
       {active && q === resultQuery && note === t("search.nothing") ? (
@@ -267,7 +270,7 @@ export function SearchPage() {
           </Empty>
         </div>
       ) : null}
-      {!active ? <p className="hint search-hint">{t("search.startHint")}</p> : null}
+      {!active ? <p className="hint search-hint">{q ? t("search.short") : t("search.startHint")}</p> : null}
       {shownChannels.length > 0 ? (
         <section>
           <h2 className="section-title">{t("search.channels")}</h2>

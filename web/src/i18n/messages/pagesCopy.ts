@@ -1,6 +1,11 @@
 import type { Message } from "../runtime.ts";
 
 export const pagesMessages = {
+  "pages.loadingRecordings": "Loading recordings…",
+  "pages.unavailable": "This recording is unavailable.",
+  "pages.cannotLoad": "Couldn’t load recordings.",
+  "pages.openRecordings": "Open Recordings",
+  "pages.changeFailed": "Couldn’t save the change. Try again.",
   "pages.recordings": "Recordings",
   "pages.library": "Library",
   "pages.storage": "Storage",

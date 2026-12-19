@@ -509,6 +509,11 @@ html[data-layout="tv"] :focus-visible {
   font-size: var(--type-footnote-size);
 }
 
+.layout-phone .set-seg .seg,
+.layout-phone .page-header .seg {
+  min-height: 44px;
+}
+
 .seg.on {
   background: rgba(255, 255, 255, 0.92);
   color: var(--color-canvas);

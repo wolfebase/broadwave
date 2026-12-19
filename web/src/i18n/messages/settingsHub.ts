@@ -33,6 +33,7 @@ export const settingsHubMessages = {
   "sum.themeDark": "Dark",
   "sum.tuners": { zero: "No tuners yet", one: "{count} tuner", other: "{count} tuners" },
   "sum.tunersOffline": { one: "{count} offline", other: "{count} offline" },
+  "sum.inGuide": "{count} in Guide",
   "sum.channels": { zero: "no channels", one: "{count} channel", other: "{count} channels" },
   "sum.playback": "{motion} motion · {delay} delay",
   "sum.guideSd": "Schedules Direct",
@@ -217,6 +218,7 @@ export const settingsHubMessages = {
 
   "backups.now": "Download a backup now",
   "backups.nowHint": "A copy of the catalog as it is this minute.",
+  "backups.retry": "Try again",
   "backups.recent": "Recent backups",
   "backups.older": { one: "Show {count} older", other: "Show {count} older" },
   "backups.fewer": "Show fewer",

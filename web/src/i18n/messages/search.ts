@@ -1,6 +1,8 @@
 import type { Message } from "../runtime.ts";
 
 export const searchMessages = {
+  "search.short": "Type one more letter or enter a channel number.",
+  "search.retry": "Try again",
   "search.title": "Search",
   "search.placeholder": "Shows, people, recordings",
   "search.label": "Search shows, people, and recordings",

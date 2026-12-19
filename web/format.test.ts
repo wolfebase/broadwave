@@ -11,7 +11,9 @@ test("a clock point stays at zero and pads the seconds", () => {
   assert.equal(formatClockPoint(0), "0:00");
   assert.equal(formatClockPoint(-4), "0:00");
   assert.equal(formatClockPoint(61.9), "1:01");
-  assert.equal(formatClockPoint(3600), "60:00");
+  assert.equal(formatClockPoint(3599), "59:59");
+  assert.equal(formatClockPoint(3600), "1:00:00");
+  assert.equal(formatClockPoint(13320), "3:42:00");
 });
 
 test("a byte count uses the largest unit that fits", () => {

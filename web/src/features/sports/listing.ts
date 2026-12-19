@@ -44,3 +44,11 @@ const bare = new RegExp(
 export function bareDate(text: string | undefined): boolean {
   return bare.test((text ?? "").trim());
 }
+
+/** Keep the guide title for recording rules. Lead with the teams when the listing supplies both. */
+export function gameHeading(a: Listing) {
+  if (a.subtitle && isGame(a) && matchup({ title: a.subtitle }) && !matchup({ title: a.title })) {
+    return { title: a.subtitle, subtitle: a.title };
+  }
+  return a;
+}

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isFiction, isGame, leagueOf, playsIn } from "./src/features/sports/kind.ts";
+import { gameHeading } from "./src/features/sports/listing.ts";
 import { bareDate, cardLabel } from "./src/features/sports/matchup.ts";
 
 test("a game has two sides or a scoreboard match; a talk show does not", () => {
@@ -61,4 +62,15 @@ test("a followed team is found by its name or its short name", () => {
   assert.equal(playsIn(["Riverton", "Denver"], { name: "Riverton Comets", short: "Comets" }), true);
   assert.equal(playsIn(["Washington", "Purdue"], { name: "Riverton Comets", short: "Comets" }), false);
   assert.equal(playsIn(null, { name: "Comets" }), false);
+});
+
+test("the matchup leads when two games share a name, without changing the recording title", () => {
+  const game = { title: "NFL Football", subtitle: "Seattle at Philadelphia" };
+  assert.deepEqual(gameHeading(game), { title: "Seattle at Philadelphia", subtitle: "NFL Football" });
+  assert.equal(game.title, "NFL Football");
+  for (const other of [
+    { title: "NFL: Bears at Bills", subtitle: "Chicago at Buffalo" },
+    { title: "Basketball", subtitle: "October 20th 2026" },
+    { title: "Studio", subtitle: "Life at home", category: "Talk" },
+  ]) assert.equal(gameHeading(other), other);
 });

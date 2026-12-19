@@ -1,6 +1,10 @@
 import type { Message } from "../runtime.ts";
 
 export const scheduleMessages = {
+  "schedule.loading": "Loading…",
+  "schedule.retry": "Try again",
+  "schedule.planFailed": "Couldn’t check the schedule. Upcoming recordings may be out of date.",
+  "schedule.activityFailed": "Couldn’t check recording activity. Recent changes may be missing.",
   "schedule.comingUp": "Coming up",
   "schedule.noMatch": "No recording rule matches an airing in the guide.",
   "schedule.willRecord": "Will record {start}–{end}",

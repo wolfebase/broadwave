@@ -321,6 +321,8 @@ function ShowSpace() {
 }
 
 export function BackupsSection() {
+  const [attempt, retry] = useState(0);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [rows, setRows] = useState<CatalogBackup[] | null>(null);
   const [error, setError] = useState("");
   const [all, setAll] = useState(false);
@@ -333,15 +335,17 @@ export function BackupsSection() {
     let stop = false;
     void listBackups()
       .then((res) => {
-        if (!stop) setRows([...(res.backups ?? [])].sort((a, b) => Date.parse(b.takenAt) - Date.parse(a.takenAt)));
+        if (stop) return;
+        setLoadFailed(false);
+        setRows([...(res.backups ?? [])].sort((a, b) => Date.parse(b.takenAt) - Date.parse(a.takenAt)));
       })
       .catch(() => {
-        if (!stop) setError(copy.settings.backupFailed);
+        if (!stop) setLoadFailed(true);
       });
     return () => {
       stop = true;
     };
-  }, []);
+  }, [attempt]);
   async function restore(row: CatalogBackup) {
     setBusy(true);
     setError("");
@@ -380,6 +384,12 @@ export function BackupsSection() {
         </Row>
       </Group>
       <Group title={h("backups.recent")} lede={copy.settings.backupHint}>
+        {loadFailed ? (
+          <p className="set-note error" role="alert">
+            {copy.settings.backupFailed}{" "}
+            <button type="button" className="btn small" onClick={() => retry((n) => n + 1)}>{h("backups.retry")}</button>
+          </p>
+        ) : null}
         {error ? (
           <p className="set-note error" role="alert">
             {error}

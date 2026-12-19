@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.20.1 — 2026-12-19
+
+### Fixed
+
+- Schedule and Activity tell you when an update fails, keep the last results and let you try again. An unavailable recording link takes you back to Recordings.
+- Sports explains when a team change fails. Search and Backups let you retry without leaving the page.
+- On the web, search for a channel with a single digit. Recordings and playback show hours for long programs.
+
+### Changed
+
+- For You leads with the teams when the guide supplies a matchup. Sports labels the button for recording one game.
+- On phones, the Library, Storage and cleanup controls have larger touch targets. Settings shows how many channels appear in the guide when that differs from the lineup.
+
 ## 0.20.0 — 2026-12-19
 
 ### Fixed

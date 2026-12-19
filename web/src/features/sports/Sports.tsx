@@ -63,6 +63,10 @@ export function Sports() {
   const [filter, setFilter] = useState("all");
   const [teams, setTeams] = useState<TeamFollow[]>([]);
   const teamN = useRef(0);
+  const [teamRead, setTeamRead] = useState<"loading" | "ready" | "failed">("loading");
+  const [attempt, retry] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState<{ id: number; side: string }>();
   const pageRef = useRef<HTMLDivElement>(null);
   const board = useScoreboard();
   useEffect(() => {
@@ -70,12 +74,31 @@ export function Sports() {
     getTeams()
       .then((r) => {
         const next = takeTeams(mine, teamN.current, r.teams);
-        if (next) setTeams(next);
+        if (!next) return;
+        setTeams(next);
+        setTeamRead("ready");
       })
       .catch(() => {
-        if (mine === teamN.current) setTeams([]);
+        if (mine === teamN.current) setTeamRead("failed");
       });
-  }, []);
+  }, [attempt]);
+
+  async function saveTeam(team: TeamFollow, id: number, side: string) {
+    if (saving) return;
+    const mine = ++teamN.current;
+    setSaving(true);
+    setFailed(undefined);
+    try {
+      const result = await followTeam(team);
+      const next = takeTeams(mine, teamN.current, result.teams);
+      if (next) setTeams(next);
+    } catch {
+      if (mine === teamN.current) setFailed({ id, side });
+    } finally {
+      if (mine === teamN.current) setSaving(false);
+    }
+  }
+
   const keys = useMemo(() => recordingKeys(planned, recordings), [planned, recordings]);
 
   const all = useMemo(() => {
@@ -187,6 +210,12 @@ export function Sports() {
           </button>
         ) : null}
       </header>
+      {teamRead === "failed" ? (
+        <p role="alert">
+          {t("sports.readFailed")}{" "}
+          <button type="button" className="btn small" onClick={() => retry((n) => n + 1)}>{t("sports.retry")}</button>
+        </p>
+      ) : null}
       {filters.length > 1 ? (
         <div className="guide-chips league-chips" role="group" aria-label={t("sports.filters")}>
           <Chip on={shownFilter === "all"} onClick={() => setFilter("all")}>{t("sports.all")}</Chip>
@@ -260,50 +289,29 @@ export function Sports() {
                       ) : null}
                       {liveNow && !rec ? (
                         <button type="button" className="btn small" onClick={() => void record(channel, airing.title)} aria-label={actionName(t("sports.record"), cardLabel(airing))}>
-                          <RecordIcon className="tally" />
+                          <RecordIcon className="tally" /> {t("sports.record")}
                         </button>
                       ) : null}
                       {recordAll(channel, airing)}
-                      {sides?.map((side) => {
+                      {teamRead === "ready" && sides?.map((side) => {
                         const mine = teams.find((team) => team.short?.toLowerCase() === side.toLowerCase() || team.name.toLowerCase() === side.toLowerCase());
                         if (mine?.record) return <span key={side} className="dim gc-every">{t("sports.everyGame", { side })}</span>;
-                        if (mine) {
-                          return (
-                            <button
-                              key={side}
-                              type="button"
-                              className="btn small ghost"
-                              onClick={() => {
-                                const mineN = ++teamN.current;
-                                void followTeam({ ...mine, record: true }).then((r) => {
-                                  const next = takeTeams(mineN, teamN.current, r.teams);
-                                  if (next) setTeams(next);
-                                });
-                              }}
-                            >
-                              {t("sports.recordEveryGame", { side })}
-                            </button>
-                          );
-                        }
+                        const change = mine ? { ...mine, record: true } : { name: side, short: side, league: league || undefined };
                         return (
                           <button
                             key={side}
                             type="button"
                             className="btn small ghost"
-                            onClick={() => {
-                              const mineN = ++teamN.current;
-                              void followTeam({ name: side, short: side, league: league || undefined }).then((r) => {
-                                const next = takeTeams(mineN, teamN.current, r.teams);
-                                if (next) setTeams(next);
-                              });
-                            }}
+                            aria-disabled={saving}
+                            onClick={() => void saveTeam(change, airing.id, side)}
                           >
-                            {t("sports.follow", { side })}
+                            {mine ? t("sports.recordEveryGame", { side }) : t("sports.follow", { side })}
                           </button>
                         );
                       })}
                     </span>
                   </div>
+                  {failed?.id === airing.id ? <p role="alert">{t("sports.saveFailed", { side: failed.side })}</p> : null}
                 </article>
               );
             })}

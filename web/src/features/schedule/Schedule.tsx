@@ -42,6 +42,10 @@ export function Schedule({
   const active = recordings.filter((rec) => rec.status === "recording");
   const [items, setItems] = useState<PlannedAiring[]>([]);
   const [tunerCount, setTunerCount] = useState(2);
+  const [planState, setPlanState] = useState<"loading" | "ready" | "failed">("loading");
+  const [activityState, setActivityState] = useState<"loading" | "ready" | "failed">("loading");
+  const [planAttempt, retryPlan] = useState(0);
+  const [activityAttempt, retryActivity] = useState(0);
   const [events, setEvents] = useState<Event[]>([]);
   const [everything, setEverything] = useState(false);
   const [more, setMore] = useState(false);
@@ -56,25 +60,32 @@ export function Schedule({
       .then((res) => {
         const next = takeScheduleRead(mine, planN.current, writeAt, writeN.current, res.items, res.tunerCount);
         if (!next) return;
+        setPlanState("ready");
         setItems(next.items);
         setTunerCount(next.tunerCount);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (mine === planN.current && writeAt === writeN.current) setPlanState("failed");
+      });
     return () => {
       planN.current += 1;
     };
-  }, [passes, recordings]);
+  }, [passes, recordings, planAttempt]);
   useEffect(() => {
     let cancel = false;
     void getEvents()
       .then((res) => {
-        if (!cancel) setEvents(res.events);
+        if (cancel) return;
+        setEvents(res.events);
+        setActivityState("ready");
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancel) setActivityState("failed");
+      });
     return () => {
       cancel = true;
     };
-  }, [passes, recordings]);
+  }, [passes, recordings, activityAttempt]);
   async function recordLater(item: PlannedAiring) {
     const alt = item.suggestion;
     if (!alt || fixing) return;
@@ -92,6 +103,7 @@ export function Schedule({
       });
       const next = takeScheduleWrite(mine, writeN.current, res.items, res.tunerCount);
       if (next) {
+        setPlanState("ready");
         setItems(next.items);
         setTunerCount(next.tunerCount);
         onPasses();
@@ -101,9 +113,11 @@ export function Schedule({
       const fresh = await getSchedule().catch(() => undefined);
       const next = takeScheduleWrite(mine, writeN.current, fresh?.items ?? null, fresh?.tunerCount ?? tunerCount);
       if (next) {
+        setPlanState("ready");
         setItems(next.items);
         setTunerCount(next.tunerCount);
       }
+      if (!fresh && mine === writeN.current) setPlanState("failed");
       if (mine === writeN.current) setNote(err instanceof Error ? err.message : t("schedule.couldNot"));
     } finally {
       if (mine === writeN.current) setFixing("");
@@ -120,7 +134,11 @@ export function Schedule({
         <h2 id="sched-coming" className="section-title">
           {t("schedule.comingUp")}
         </h2>
-        {upcoming.length === 0 && active.length === 0 ? (
+        {planState === "loading" ? <p role="status">{t("schedule.loading")}</p> : null}
+        {planState === "failed" ? (
+          <ReadFailure message={t("schedule.planFailed")} retry={() => retryPlan((n) => n + 1)} />
+        ) : null}
+        {planState === "ready" && upcoming.length === 0 && active.length === 0 ? (
           <div className="sched-empty">
             <p>{passes.length === 0 ? t("schedule.nothingSet") : t("schedule.noMatch")}</p>
             <button type="button" className="btn small" onClick={() => navigate("/guide")}>
@@ -204,7 +222,11 @@ export function Schedule({
             </button>
           ) : null}
         </div>
-        {activity.length === 0 ? (
+        {activityState === "loading" ? <p role="status">{t("schedule.loading")}</p> : null}
+        {activityState === "failed" ? (
+          <ReadFailure message={t("schedule.activityFailed")} retry={() => retryActivity((n) => n + 1)} />
+        ) : null}
+        {activityState === "ready" && activity.length === 0 ? (
           <p className="sched-empty">{t("schedule.activityQuiet")}</p>
         ) : (
           <ul className="sched-activity">
@@ -227,6 +249,15 @@ export function Schedule({
         ) : null}
       </section>
     </section>
+  );
+}
+
+function ReadFailure({ message, retry }: { message: string; retry: () => void }) {
+  return (
+    <div className="sched-empty" role="alert">
+      <p>{message}</p>
+      <button type="button" className="btn small" onClick={retry}>{t("schedule.retry")}</button>
+    </div>
   );
 }
 

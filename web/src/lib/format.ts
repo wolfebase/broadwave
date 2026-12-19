@@ -4,7 +4,8 @@ export function formatClockPoint(seconds: number) {
   const total = Math.max(0, Math.floor(seconds));
   const minutes = Math.floor(total / 60);
   const rest = total % 60;
-  return `${minutes}:${rest.toString().padStart(2, "0")}`;
+  const clock = minutes < 60 ? String(minutes) : `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+  return `${clock}:${rest.toString().padStart(2, "0")}`;
 }
 
 export function formatBytes(bytes: number) {

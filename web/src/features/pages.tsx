@@ -36,6 +36,9 @@ export function RecordingsPage() {
       ? recordings
       : recordings.filter((rec) => rec.title.trim().toLocaleLowerCase() === show.toLocaleLowerCase());
   const [note, setNote] = useState("");
+  function failed(err: unknown) {
+    setNote(err instanceof Error ? err.message : t("pages.changeFailed"));
+  }
   const pageRef = useRef<HTMLDivElement>(null);
   useTvStartFocus(pageRef, ".media-card .btn.primary, .library-empty .btn, .library-chips .chip.on, .storage-plan button", `${storage}:${recordings.length > 0}`);
   return (
@@ -70,11 +73,11 @@ export function RecordingsPage() {
             await refresh(["recordings"]);
           }}
           onPlay={(r) => navigate(`/play?recording=${r.id}`)}
-          onWatched={(r, flag) => void setWatched(r.id, flag).then(() => refresh(["recordings"]))}
+          onWatched={(r, flag) => void setWatched(r.id, flag).then(() => refresh(["recordings"])).catch(failed)}
           onKeep={(r, keep) =>
             void setKeep(r.id, keep).then(
               () => refresh(["recordings"]),
-              (err: unknown) => setNote(err instanceof Error ? err.message : String(err)),
+              failed,
             )
           }
           onDelete={(r) =>
@@ -83,14 +86,14 @@ export function RecordingsPage() {
                 setNote(t("pages.deleted", { title: r.title }));
                 return refresh(["recordings"]);
               },
-              (err: unknown) => setNote(err instanceof Error ? err.message : String(err)),
+              failed,
             )
           }
           onStop={(r) =>
             void stopRecording(r.id).then(() => {
               setNote(t("pages.stopped", { title: r.title }));
               return refresh(["recordings"]);
-            })
+            }).catch(failed)
           }
           onVirtual={(r) => {
             const used = new Set(virtuals.map((v) => v.number));
@@ -99,7 +102,7 @@ export function RecordingsPage() {
             void createVirtual(String(n), t("pages.virtualName", { title: r.title }), [r.id]).then(() => {
               setNote(t("pages.virtualNote", { number: n, title: r.title }));
               return refresh(["virtuals"]);
-            });
+            }).catch(failed);
           }}
         />
       )}
@@ -123,14 +126,29 @@ export function SchedulePage() {
 
 export function PlayPage() {
   const { params } = useRoute();
-  const { recordings, settings } = useData();
+  const { recordings, settings, channelsReady, error } = useData();
   const id = Number(params.get("recording") || 0);
   const rec = recordings.find((r) => r.id === id);
   const next = useMemo(() => (rec ? nextEpisode(recordings, rec) : undefined), [recordings, rec]);
   const onNext = useCallback(() => {
     if (next) navigate(`/play?recording=${next.id}`, true);
   }, [next]);
-  if (!rec) return null;
+  const fallback = useRef<HTMLDivElement>(null);
+  useTvStartFocus(fallback, "button", !rec && channelsReady);
+  if (!rec) {
+    return (
+      <div className="library-empty" ref={fallback}>
+        {!channelsReady ? <p role="status">{t("pages.loadingRecordings")}</p> : (
+          <>
+            <h1>{error ? t("pages.cannotLoad") : t("pages.unavailable")}</h1>
+            <button type="button" className="btn primary" onClick={() => navigate("/recordings", true)}>
+              {t("pages.openRecordings")}
+            </button>
+          </>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="play-page">
       <Play
