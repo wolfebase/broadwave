@@ -415,7 +415,7 @@ func (s *Server) stepSignal(ctx context.Context) {
 	if s.SetupSignal != nil {
 		great, ok, weak, lost, err := s.SetupSignal(ctx)
 		if err != nil {
-			s.setFinish("signal", "check", err.Error())
+			s.setFinish("signal", "skipped", err.Error())
 			return
 		}
 		s.setFinish("signal", signalState(great, ok, weak, lost), signalSummary(great, ok, weak, lost))
@@ -458,7 +458,7 @@ func (s *Server) measureSetupSignals(ctx context.Context) (string, string) {
 		}
 		rows, err := s.Store.ChannelSignals(scanCtx)
 		if err != nil {
-			return "check", "The signal check did not start."
+			return "skipped", "The signal check did not start."
 		}
 		next, ok := nextSignalChannel(rows, tried, seen)
 		if !ok {
@@ -507,7 +507,7 @@ func nextSignalChannel(rows []store.ChannelSignal, tried map[int64]bool, seen ma
 func (s *Server) storedSignalSummary(ctx context.Context) (string, string) {
 	rows, err := s.Store.ChannelSignals(ctx)
 	if err != nil {
-		return "check", "No signal reading."
+		return "skipped", "No signal reading."
 	}
 	var great, ok, weak, lost int
 	for _, row := range rows {
@@ -529,9 +529,12 @@ func (s *Server) storedSignalSummary(ctx context.Context) (string, string) {
 	return signalState(great, ok, weak, lost), signalSummary(great, ok, weak, lost)
 }
 
-// signalState is done when most read channels come in, and check when none
-// were read or more are weak or lost than not.
+// signalState is done when most read channels come in, and check when
+// most readings are poor. Missing measurements tell us nothing about reception.
 func signalState(great, ok, weak, lost int) string {
+	if great+ok+weak+lost == 0 {
+		return "skipped"
+	}
 	if great+ok == 0 || weak+lost > great+ok {
 		return "check"
 	}

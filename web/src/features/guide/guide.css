@@ -582,7 +582,11 @@ html[data-theme="dark"] .gc-logo[data-tone="dark"] {
 
 .onnow-title {
   font-weight: 650;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -786,4 +790,26 @@ html[data-theme="dark"] .gc-logo[data-tone="dark"] {
     flex: 0 1 200px;
     min-width: 120px;
   }
+}
+
+.guide-page.phone .guide-jump {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.guide-page.phone .guide-time {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.guide-time input {
+  background: var(--color-surface1);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  min-height: 44px;
+  padding: 0 10px;
+  color: inherit;
+  font: inherit;
 }

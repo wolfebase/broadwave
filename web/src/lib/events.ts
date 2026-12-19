@@ -17,6 +17,8 @@ function storedDeviceToken(): string {
 }
 
 export type RoomState = {
+  timing?: boolean;
+  syncRound?: number;
   room: string;
   channelId: number;
   mode: "follow" | "group";
@@ -264,7 +266,11 @@ export class EventSocket {
     this.raw("sync.leave", { room });
   }
 
-  command(room: string, action: "play" | "pause" | "seek" | "live" | "latency" | "stalled", extra: { mediaTime?: number; latency?: string } = {}) {
+  pulse(reading: Record<string, string | number>) {
+    this.raw("sync.pulse", reading);
+  }
+
+  command(room: string, action: "play" | "pause" | "seek" | "live" | "latency" | "stalled" | "syncall", extra: { mediaTime?: number; latency?: string } = {}) {
     this.raw("sync.command", { room, action, ...extra });
   }
 }

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.20.0 — 2026-12-19
+
+### Fixed
+
+- Whole-Home Sync checks fresh playback times from every participating screen before saying they are in sync. Older screens can still watch, with their timing shown as unavailable. A late screen can ask for one bounded adjustment when both screens have enough video buffered.
+- Setup distinguishes a missing signal reading from poor reception. You can check the antenna again without repeating setup.
+- The web guide shows one Live badge per program. Watch side by side opens multiview. Watch together links playback controls.
+
+### Added
+
+- See which screen is playing separately and choose Sync screens from the web player. A personal pause or rewind stays local.
+- Pick a day and time on the phone guide. When a channel has no listing, an administrator can open its guide match from the program sheet.
+- Connect another screen from the last step of setup and give this browser a room name.
+
 ## 0.19.6 — 2026-11-23
 
 ### Fixed

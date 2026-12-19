@@ -1,6 +1,8 @@
 import qrcode from "qrcode-generator";
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
-import { addFree, addPlaylistFile, addSource, findFree, lookHarder, setupFinish, startSetupFinish, type FreeFeed, type SetupFinish } from "../../api";
+import { browserName } from "../../lib/events";
+import { saveScreenName } from "../settings/screenName";
+import { checkSignals, getSignals, addFree, addPlaylistFile, addSource, findFree, lookHarder, setupFinish, startSetupFinish, type FreeFeed, type SetupFinish } from "../../api";
 import { useData } from "../../app/data";
 import { navigate } from "../../app/router";
 import { setupMessages } from "../../i18n/messages/setup.ts";
@@ -143,6 +145,7 @@ export function Setup() {
     return () => window.cancelAnimationFrame(frame);
   }, [step, ready, found, noneFound]);
 
+  const connect = useRef<HTMLDialogElement>(null);
   const index = steps.findIndex((s) => s.id === step);
 
   async function watch() {
@@ -418,6 +421,7 @@ export function Setup() {
 
         {step === "finish" ? (
           <FinishStep
+            hasTuner={devices.some((device) => device.tunerCount > 0)}
             progress={progress}
             note={note}
             summary={setupSummary(devices, channels.length)}
@@ -436,9 +440,15 @@ export function Setup() {
               {t("setup.continue")} <ChevronIcon />
             </button>
           ) : ready ? (
-            <button ref={watchRef} type="button" className="btn primary big" onClick={() => void watch()}>
-              {t("setup.watch")} <ChevronIcon />
-            </button>
+            <>
+              <button type="button" className="btn" onClick={() => connect.current?.showModal()}>{t("setup.connect")}</button>
+              <button ref={watchRef} type="button" className="btn primary big" onClick={() => void watch()}>
+                {t("setup.watch")} <ChevronIcon />
+              </button>
+              <dialog className="setup-room-dialog" ref={connect} aria-labelledby="setup-pair-title">
+                <ConnectScreen />
+              </dialog>
+            </>
           ) : null}
         </div>
       </div>
@@ -455,12 +465,14 @@ function Check() {
 }
 
 function FinishStep({
+  hasTuner,
   progress,
   note,
   summary,
   saved,
   onListings,
 }: {
+  hasTuner: boolean;
   progress: SetupFinish | null;
   note: string;
   summary: string;
@@ -470,14 +482,6 @@ function FinishStep({
   const ready = progress?.ready ?? "";
   const guideStep = progress?.steps.find((s) => s.id === "guide");
   const needsGuide = Boolean(ready && progress?.needsGuide && guideStep?.state !== "done");
-  const url = window.location.origin;
-  const loopback = /^(localhost|127\.|\[::1\]$)/.test(window.location.hostname);
-  const svg = useMemo(() => {
-    const qr = qrcode(0, "M");
-    qr.addData(`broadwave://connect?url=${encodeURIComponent(url)}`);
-    qr.make();
-    return qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
-  }, [url]);
   return (
     <section className="setup-card setup-finish" aria-labelledby="setup-ready-title" aria-busy={progress?.running ? true : undefined} data-ready={ready ? "1" : "0"}>
       <div className="setup-summary">
@@ -491,7 +495,9 @@ function FinishStep({
       </div>
       {(progress?.steps ?? []).length > 0 ? (
         <ul className="setup-checks" aria-label={t("setup.stepsAria")}>
-          {(progress?.steps ?? []).map((item) => (
+          {(progress?.steps ?? []).map((item) => item.id === "signal" && hasTuner && (item.state === "check" || item.state === "skipped") ? (
+            <SignalCheck key={item.id} initial={item} ready={Boolean(ready)} />
+          ) : (
             <li key={item.id} data-state={item.state} data-check={item.id}>
               <span className="setup-check-mark" aria-hidden="true">
                 {item.state === "done" ? <Check /> : item.state === "check" ? "!" : item.state === "running" ? <span className="setup-spinner" /> : "–"}
@@ -513,23 +519,99 @@ function FinishStep({
           <GetListings saved={saved} onLoaded={onListings} lede />
         </div>
       ) : null}
-      {ready ? (
-        <div className="setup-connect">
-          <h3>{t("setup.connect")}</h3>
-          {loopback ? (
-            <p className="dim">{t("setup.loopback")}</p>
-          ) : (
-            <div className="apps-row">
-              <div className="qr" dangerouslySetInnerHTML={{ __html: svg }} role="img" aria-label={t("setup.qr")} />
-              <div className="setup-connect-text">
-                <p className="dim">{t("setup.scan")}</p>
-                <p className="big-url">{url}</p>
-              </div>
-            </div>
-          )}
-        </div>
-      ) : null}
     </section>
+  );
+}
+
+function ConnectScreen() {
+  const [name, setName] = useState(() => browserName());
+  const url = window.location.origin;
+  const loopback = /^(localhost|127\.|\[::1\]$)/.test(window.location.hostname);
+  const svg = useMemo(() => {
+    const qr = qrcode(0, "M");
+    qr.addData(`broadwave://connect?url=${encodeURIComponent(url)}`);
+    qr.make();
+    return qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+  }, [url]);
+  return (
+    <form method="dialog" onSubmit={() => { if (name !== browserName()) setName(saveScreenName(name)); }}>
+      <div className="setup-connect">
+        <h3 id="setup-pair-title">{t("setup.connect")}</h3>
+        {loopback ? (
+          <p className="dim">{t("setup.loopback")}</p>
+        ) : (
+          <div className="apps-row">
+            <div className="qr" dangerouslySetInnerHTML={{ __html: svg }} role="img" aria-label={t("setup.qr")} />
+            <div className="setup-connect-text">
+              <p className="dim">{t("setup.scan")}</p>
+              <p className="big-url">{url}</p>
+            </div>
+          </div>
+        )}
+      </div>
+      <label className="field">
+        <span>{t("setup.thisScreen")}</span>
+        <input maxLength={40} placeholder={t("setup.room")} value={name} onChange={(event) => setName(event.target.value)} />
+      </label>
+      <p className="dim">{t("setup.nameHint")}</p>
+      <button type="submit" className="btn primary">{t("setup.done")}</button>
+    </form>
+  );
+}
+
+function SignalCheck({ initial, ready }: { initial: SetupFinish["steps"][number]; ready: boolean }) {
+  const [status, setStatus] = useState<{ state: string; detail: string }>();
+  const state = status?.state ?? initial.state;
+  const missing = !status && initial.detail === "No signal reading.";
+  const detail = status?.detail ?? (missing ? t("setup.noReading") : initial.detail);
+  const running = state === "running";
+  useEffect(() => {
+    if (!running) return;
+    let stop = false;
+    let timer = 0;
+    async function poll() {
+      try {
+        const result = await getSignals();
+        if (stop) return;
+        if (result.running) {
+          timer = window.setTimeout(poll, 2000);
+          return;
+        }
+        const read = result.channels.filter((row) => row.verdict);
+        const poor = read.find((row) => row.verdict === "Weak" || row.verdict === "Lost");
+        if (!read.length) setStatus({ state: "skipped", detail: t("setup.noReading") });
+        else if (poor) setStatus({ state: "check", detail: poor.number + " · " + poor.verdict });
+        else setStatus({ state: "done", detail: t("setup.signalGood") });
+      } catch {
+        if (!stop) setStatus({ state: "skipped", detail: t("setup.signalFailed") });
+      }
+    }
+    timer = window.setTimeout(poll, 1000);
+    return () => { stop = true; window.clearTimeout(timer); };
+  }, [running]);
+  async function retry() {
+    setStatus({ state: "starting", detail: t("setup.working") });
+    try {
+      await checkSignals();
+      setStatus({ state: "running", detail: t("setup.working") });
+    } catch {
+      setStatus({ state: "skipped", detail: t("setup.checkLater") });
+    }
+  }
+  return (
+    <li data-state={missing ? "skipped" : state} data-check="signal">
+      <span className="setup-check-mark" aria-hidden="true">{state === "done" ? <Check /> : state === "check" && !missing ? "!" : "–"}</span>
+      <span className="setup-check-text">
+        <strong>{initial.title}</strong>
+        <span className="dim" role="status">{detail} {state === "check" && !missing ? t("setup.weak") : null}</span>
+        {ready && state !== "done" ? (
+          <button type="button" className="btn small" disabled={running || state === "starting"} onClick={() => void retry()}>
+            {t("setup.retrySignal")}
+          </button>
+        ) : null}
+      </span>
+      <span className="setup-check-word">{missing || state === "skipped" ? t("setup.unavailable") : stateWord(state)}</span>
+    </li>
   );
 }
 

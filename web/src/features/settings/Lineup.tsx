@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 import type { Channel, Device } from "../../types";
 import { useLayout } from "../../app/layout";
 import { settingsHubMessages } from "../../i18n/messages/settingsHub.ts";
@@ -22,23 +22,36 @@ type Patch = { enabled?: boolean; hidden?: boolean; customName?: string; customN
 /** Every channel the tuners carry, dense enough to scan a hundred at a glance. */
 export function Lineup({ channels, devices, onPatch }: { channels: Channel[]; devices: Device[]; onPatch: (channel: Channel, patch: Patch) => void }) {
   const layout = useLayout();
-  const [query, setQuery] = useState("");
+  const match = Number(new URLSearchParams(window.location.search).get("match"));
+  const target = channels.find((channel) => channel.id === match);
+  const [query, setQuery] = useState<string>();
+  const filter = query ?? target?.displayNumber ?? "";
   const [extra, setExtra] = useState(false);
   const searchId = useId();
   const rows = useMemo(() => lineupRows(channels, devices), [channels, devices]);
   const hiddenCount = rows.filter((row) => row.extra).length;
-  const shown = rows.filter((row) => (extra || !row.extra) && matchesLineup(row.channel, query));
+  const shown = rows.filter((row) => (extra || !row.extra) && matchesLineup(row.channel, filter));
   // The tuner column earns its place only when the rows shown come from more than one.
   const manyTuners = new Set(shown.map((row) => row.tuner)).size > 1;
   const wide = useSyncExternalStore(watchRoomy, () => roomy.matches);
   const table = layout === "desktop" && wide;
+  const targetId = target?.id;
+  useEffect(() => {
+    if (!targetId || query != null) return;
+    const frame = requestAnimationFrame(() => {
+      const field = document.querySelector<HTMLInputElement>(`[data-guide-match="${targetId}"] input`);
+      field?.focus({ preventScroll: true });
+      field?.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [targetId, query, table]);
   return (
     <Group title={h("lineup.group")} lede={h("lineup.count", rows.length - hiddenCount)}>
       <div className="lineup-tools">
         <label className="lineup-search" htmlFor={searchId}>
           <SearchSmallIcon />
           <span className="sr-only">{h("lineup.search")}</span>
-          <input id={searchId} type="search" value={query} placeholder={h("lineup.searchPlaceholder")} autoComplete="off" spellCheck={false} onChange={(event) => setQuery(event.target.value)} />
+          <input id={searchId} type="search" value={filter} placeholder={h("lineup.searchPlaceholder")} autoComplete="off" spellCheck={false} onChange={(event) => setQuery(event.target.value)} />
         </label>
         {hiddenCount > 0 ? (
           <label className="lineup-extra">
@@ -150,7 +163,7 @@ function LineupTable({ rows, showTuner, onPatch }: { rows: LineupRow[]; showTune
                   <EditField className="lineup-input" value={channel.displayName} label={`${channel.guideNumber} ${copy.sources.name}`} onSave={(customName) => onPatch(channel, { customName })} />
                 </td>
                 <td>
-                  <EditField className="lineup-input" value={channel.guideKey ?? ""} label={`${channel.guideNumber} ${copy.sources.match}`} placeholder={h("lineup.matchPlaceholder")} onSave={(guideKey) => onPatch(channel, { guideKey })} />
+                  <span data-guide-match={channel.id}><EditField className="lineup-input" value={channel.guideKey ?? ""} label={`${channel.guideNumber} ${copy.sources.match}`} placeholder={h("lineup.matchPlaceholder")} onSave={(guideKey) => onPatch(channel, { guideKey })} /></span>
                 </td>
                 <td className="col-details">
                   <span className="lineup-format">
@@ -170,7 +183,7 @@ function LineupTable({ rows, showTuner, onPatch }: { rows: LineupRow[]; showTune
 }
 
 function LineupList({ rows, showTuner, onPatch }: { rows: LineupRow[]; showTuner: boolean; onPatch: (channel: Channel, patch: Patch) => void }) {
-  const [editing, setEditing] = useState<number | null>(null);
+  const [editing, setEditing] = useState<number | null>(() => Number(new URLSearchParams(window.location.search).get("match")) || null);
   return (
     <ul className="source-list lineup-list">
       {rows.map((row) => {
@@ -202,7 +215,7 @@ function LineupList({ rows, showTuner, onPatch }: { rows: LineupRow[]; showTuner
                 </label>
                 <label className="field">
                   {h("lineup.match")}
-                  <EditField className="lineup-input" value={channel.guideKey ?? ""} label={`${channel.guideNumber} ${copy.sources.match}`} placeholder={h("lineup.matchPlaceholder")} onSave={(guideKey) => onPatch(channel, { guideKey })} />
+                  <span data-guide-match={channel.id}><EditField className="lineup-input" value={channel.guideKey ?? ""} label={`${channel.guideNumber} ${copy.sources.match}`} placeholder={h("lineup.matchPlaceholder")} onSave={(guideKey) => onPatch(channel, { guideKey })} /></span>
                 </label>
                 {note ? <p className="set-row-hint">{details}</p> : null}
                 <button type="button" className="btn small" onClick={() => setEditing(null)}>

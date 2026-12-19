@@ -23,7 +23,7 @@ const quiet = `
   video { opacity: 0 !important; }
   img, .progress, .hero-left, .hero-next, .onnow-next, .gc-time, .gc-score,
   .eyebrow-dim, .time-read, .guide-times, .guide-cell.empty, .search-copy span,
-  .ps-eyebrow, .sync-pill, .live-pill, .banner-update, .banner-home,
+  .guide-time input::-webkit-datetime-edit, .ps-eyebrow, .sync-pill, .live-pill, .banner-update, .banner-home,
   .setup-finish .setup-list { visibility: hidden !important; }
   .now-flag, .now-line { display: none !important; }
   /* Free disk, encode speed, and signal are this computer's, not the page's. */

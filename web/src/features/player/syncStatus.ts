@@ -1,3 +1,4 @@
+import type { RoomTiming } from "../../api/generated.ts";
 import { playerUiMessages } from "../../i18n/messages/playerUi.ts";
 import { bind } from "../../i18n/runtime.ts";
 
@@ -26,10 +27,30 @@ export function syncPillText(state: SyncPillState, together: boolean, members: n
  * written on the pill; the color is the only other signal. Off is silent until
  * sync has been on, so the first paint does not announce "Sync off".
  */
-export function syncLiveText(state: SyncPillState, together: boolean, members: number, wasOn = false): string {
+export function syncLiveText(state: SyncPillState, together: boolean, members: number, wasOn = false, timing?: RoomTiming): string {
   if (state === "off") return wasOn ? t("player.sync.off") : "";
   if (state === "waiting") return t("player.sync.waiting");
   if (state === "syncing") return members > 1 ? t("player.sync.syncingScreens", members) : t("player.sync.syncing");
-  if (!together && members > 1) return t("player.sync.syncedScreens", members);
+  if (!together && members > 1) {
+    if (independent(timing)) return t("player.sync.separate", members);
+    return timing?.aligned ? t("player.sync.syncedScreens", members) : t("player.sync.checking", members);
+  }
   return syncPillText(state, together, members);
+}
+
+export function independent(timing?: RoomTiming) {
+  return timing?.screens.some(({ state }) => ["manual", "lost", "paused", "rewound"].includes(state)) ?? false;
+}
+
+export function screenState(state: string) {
+  switch (state) {
+    case "manual": return t("player.sync.manual");
+    case "lost": return t("player.sync.lost");
+    case "paused": return t("player.sync.paused");
+    case "rewound": return t("player.sync.rewound");
+    case "locked": return t("player.sync.locked");
+    case "waiting": return t("player.sync.waiting");
+    case "syncing": return t("player.sync.syncing");
+    default: return t("player.sync.unknown");
+  }
 }

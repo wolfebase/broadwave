@@ -70,6 +70,7 @@ type client struct {
 	behind   chan struct{}
 	dropOnce sync.Once
 	rooms    map[string]bool
+	readings map[string]reading
 	here     Presence
 	// said is the channel the screen says it plays, for a screen that joins no
 	// room (sync off). A room it is in wins.
@@ -224,6 +225,7 @@ func (b *Bus) publishRoomLocked(st RoomState) {
 	if groupRoom(st.Room) {
 		st.People = b.peopleLocked(st.Room)
 	}
+	st.Timing = strings.HasPrefix(st.Room, "channel:")
 	msg := frame("sync.state", st)
 	for c := range b.clients {
 		if c.rooms[st.Room] {
@@ -515,6 +517,8 @@ func (b *Bus) handle(c *client, m Message) {
 			b.Rooms.Floor(req.Room, b.appleLatencyFor(req.Room))
 		}
 		b.roomChanged(req.Room)
+	case "sync.pulse":
+		b.pulse(c, m.Data)
 	case "sync.report":
 		// A screen's playback health, logged so a stutter on a real TV shows
 		// up in the server log without Xcode attached to it.
@@ -523,12 +527,12 @@ func (b *Bus) handle(c *client, m Message) {
 			return
 		}
 		b.mu.Lock()
-		name, kind, id := c.here.Name, c.here.Kind, c.here.ID
+		kind, id := c.here.Kind, c.here.ID
 		b.mu.Unlock()
 		// Two Apple TVs are both named "Apple TV"; the first of the id tells them apart.
-		attrs := []any{"screen", name, "kind", kind, "id", shortID(id)}
+		attrs := []any{"kind", kind, "id", shortID(id)}
 		for k, v := range req {
-			if len(k) > 24 {
+			if !reportField(k) {
 				continue
 			}
 			switch v.(type) {
@@ -568,6 +572,10 @@ func (b *Bus) handle(c *client, m Message) {
 		if floor != "" && latencyMS(req.Latency) < latencyMS(floor) && b.appleInLocked(req.Room) {
 			req.Latency = floor
 		}
+		if req.Action == "settle" && !b.canSettleLocked(c, req.Room, req.Version) {
+			b.mu.Unlock()
+			return
+		}
 		st, err := b.Rooms.Apply(req.Room, req.Command)
 		if err == nil {
 			b.publishRoomLocked(st)
@@ -606,6 +614,7 @@ func (b *Bus) setMember(c *client, room string, in bool) bool {
 		c.rooms[room] = true
 	} else {
 		delete(c.rooms, room)
+		delete(c.readings, room)
 	}
 	return true
 }

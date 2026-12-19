@@ -34,6 +34,12 @@ test("setup wizard finds the fake tuner", async ({ page }, info) => {
     await atSize(page, size);
     await snap(page, `setup-ready-${size.name}`, info);
   }
+  const connect = page.getByRole("button", { name: "Connect another screen" });
+  await connect.click();
+  const dialog = page.getByRole("dialog", { name: "Connect another screen" });
+  await expect(dialog.getByLabel("Name this screen")).toBeVisible();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(connect).toBeFocused();
   await page.getByRole("button", { name: "Watch" }).click();
   await expect(page).toHaveURL(/\/watch\?channel=/);
   await expect(page.getByRole("region", { name: "Player" })).toBeVisible();

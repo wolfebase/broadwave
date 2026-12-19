@@ -20,7 +20,7 @@ export const homeMessages = {
   "home.onTheAir": "On the air",
   "home.yourTeams": "Your teams",
   "home.sports": "Sports",
-  "home.watchTogether": "Watch together",
+  "home.watchTogether": "Watch side by side",
   "home.allSports": "All sports",
   "home.savedSets": "Saved sets",
   "home.continueWatching": "Continue watching",

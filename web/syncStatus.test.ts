@@ -8,7 +8,11 @@ test("the sync pill says how many screens, and the live text says when it is sti
   assert.equal(syncPillText("locked", true, 1), "Together");
   assert.equal(syncPillText("locked", true, 2), "Together · 2");
   assert.equal(syncLiveText("locked", false, 1), "Sync on");
-  assert.equal(syncLiveText("locked", false, 3), "Synced with 3 screens");
+  assert.equal(syncLiveText("locked", false, 3), "3 screens · Checking timing");
+  const timing = { room: "channel:7", version: 2, aligned: true, screens: [] };
+  assert.equal(syncLiveText("locked", false, 3, true, timing), "Synced with 3 screens");
+  const manual = { id: "abc", name: "TV", mode: "request", state: "manual", delay: 0, buffer: 0, correction: "none" };
+  assert.equal(syncLiveText("locked", false, 2, true, { ...timing, aligned: false, screens: [manual] }), "2 screens · Playing separately");
   assert.equal(syncLiveText("locked", true, 4), "Together · 4");
   assert.equal(syncLiveText("waiting", false, 1), "Waiting to sync");
   assert.equal(syncLiveText("syncing", false, 1), "Syncing");

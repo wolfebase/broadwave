@@ -1,3 +1,4 @@
+import type { RoomTiming } from "../api/generated.ts";
 import type Hls from "hls.js";
 import { events, type RoomState } from "./events.ts";
 import { holeEnd } from "./bufferHole.ts";
@@ -13,6 +14,7 @@ export type SyncStatus = {
   drift: number;
   members: number;
   room?: RoomState;
+  timing?: RoomTiming;
 };
 
 const TRIM_MS = 20;
@@ -38,7 +40,7 @@ const MAX_RESUME_LAG_S = 0.5;
 
 /** What the engine needs from the page: the room socket and the clocks. Tests pass their own. */
 export type SyncEnv = {
-  bus: Pick<ReturnType<typeof events>, "on" | "join" | "leave" | "command" | "roomState" | "serverNow">;
+  bus: Pick<ReturnType<typeof events>, "on" | "join" | "leave" | "command" | "roomState" | "serverNow"> & Partial<Pick<ReturnType<typeof events>, "pulse" | "connected">>;
   /** Monotonic ms, as performance.now. */
   now: () => number;
   /** Unix ms on this device. */
@@ -77,6 +79,11 @@ const ownPauses = new WeakSet<HTMLVideoElement>();
 export class SyncEngine {
   private state: RoomState | null = null;
   private timer = 0;
+  private offHealth?: () => void;
+  private health?: RoomTiming;
+  private heardAt = -Infinity;
+  private sentAt = -Infinity;
+  private lastState = "";
   private unsubscribe: (() => void) | null = null;
   private status: SyncStatus = { state: "off", drift: 0, members: 0 };
   private lastSeek = 0;
@@ -132,11 +139,23 @@ export class SyncEngine {
     this.unsubscribe = bus.on("sync.state", (data) => {
       const st = data as RoomState;
       if (st.room !== this.room) return;
+      if (this.state?.version !== st.version || this.state?.members !== st.members) {
+        this.health = undefined;
+        this.sentAt = -Infinity;
+      }
       this.state = st;
       // A hold skips the tick; who is in the room shows now anyway.
       this.setStatus({ ...this.status, members: st.members, room: st });
       this.apply();
     });
+    if (bus.pulse) {
+      this.offHealth = bus.on("sync.health", (data) => {
+        const health = data as RoomTiming;
+        if (health.room !== this.room || health.version !== this.state?.version || health.screens.length !== this.state.members) return;
+        this.heardAt = this.env.now();
+        this.health = health;
+      });
+    }
     bus.join(this.room, this.channelId);
     const cached = bus.roomState(this.room) as RoomState | undefined;
     if (cached?.room === this.room) this.state = cached;
@@ -187,6 +206,8 @@ export class SyncEngine {
     this.video.removeEventListener("waiting", this.onWaiting);
     this.video.removeEventListener("pause", this.onPause);
     this.unsubscribe?.();
+    this.offHealth?.();
+    this.health = undefined;
     this.env.bus.leave(this.room);
     this.video.playbackRate = 1;
     this.setStatus({ state: "off", drift: 0, members: 0 });
@@ -326,8 +347,26 @@ export class SyncEngine {
   }
 
   private setStatus(s: SyncStatus) {
-    this.status = s;
-    this.onStatus(s);
+    const now = this.env.now();
+    const bus = this.env.bus;
+    if (now - this.heardAt >= 4000 || bus.connected === false) this.health = undefined;
+    this.status = { ...s, timing: this.health };
+    this.onStatus(this.status);
+    if (!s.room?.timing || !bus.pulse || s.state === "off" || s.members < 2 || bus.connected === false) return;
+    const v = this.video;
+    const state = v.paused || v.seeking || v.readyState < 2 ? "waiting" : s.state;
+    if (now - this.sentAt < 1000 && state === this.lastState) return;
+    this.lastState = state;
+    this.sentAt = now;
+    let ahead = 0;
+    for (let i = 0; i < v.buffered.length; i++) {
+      if (v.buffered.start(i) <= v.currentTime && v.currentTime <= v.buffered.end(i)) ahead = v.buffered.end(i) - v.currentTime;
+    }
+    bus.pulse({
+      room: this.room, version: s.room.version, state, mode: "auto", drift: Math.round(s.drift),
+      delay: Math.round(this.soundDelay()), buffer: Math.round(ahead * 1000),
+      correction: v.seeking ? "seek" : v.paused ? "hold" : v.playbackRate > 1 ? "fast" : v.playbackRate < 1 ? "slow" : "none",
+    });
   }
 
   private apply() {
@@ -348,6 +387,7 @@ export class SyncEngine {
         this.pauses.stop();
         this.holdUntil = 0;
       } else {
+        this.setStatus({ state: "syncing", drift: drift ?? this.status.drift, members: st.members, room: st });
         return;
       }
     }

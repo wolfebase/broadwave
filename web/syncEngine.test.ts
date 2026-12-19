@@ -106,7 +106,9 @@ function harness(room = "channel:1") {
   const cached = new Map<string, RoomState>();
   const commands: { room: string; action: string; mediaTime?: number }[] = [];
   let sound = 0;
+  const pulses: Record<string, string | number>[] = [];
   const bus = {
+    pulse(data: Record<string, string | number>) { pulses.push(data); },
     on(type: string, fn: (d: unknown) => void) {
       let set = handlers.get(type);
       if (!set) handlers.set(type, (set = new Set()));
@@ -163,6 +165,10 @@ function harness(room = "channel:1") {
     video,
     commands,
     statuses,
+    pulses,
+    health(data: unknown) {
+      handlers.get("sync.health")?.forEach((fn) => fn(data));
+    },
     viewerPauses: () => viewerPauses,
     /** A room state that puts this screen drift ms ahead of the room (negative: behind). */
     state(drift: number, extra: Partial<RoomState> = {}): RoomState {
@@ -497,4 +503,29 @@ test("a group seek names the room's frame, not this screen's", () => {
     { room: "group:den", action: "seek", mediaTime: 999_750 },
     { room: "group:den", action: "pause" },
   ]);
+});
+
+test("only fresh replies for this room version and membership confirm alignment", () => {
+  const h = harness();
+  h.engine.start();
+  const state = h.state(0, { timing: true });
+  const reply = { room: state.room, version: state.version, aligned: true, screens: [{}, {}] };
+  h.emit(state);
+  h.run(1250);
+  assert.equal(h.pulses.at(-1)?.state, "locked");
+  for (const bad of [{ room: "channel:2" }, { screens: [{}] }, { version: 100 }]) {
+    h.health({ ...reply, ...bad });
+    h.run(250);
+    assert.equal(h.last().timing, undefined);
+  }
+  h.health(reply);
+  h.run(250);
+  assert.equal(h.last().timing?.aligned, true);
+  h.run(4000);
+  assert.equal(h.last().timing, undefined);
+  h.health(reply);
+  h.run(250);
+  h.emit(h.state(0, { timing: true, members: 3 }));
+  assert.equal(h.last().timing, undefined);
+  h.engine.stop();
 });

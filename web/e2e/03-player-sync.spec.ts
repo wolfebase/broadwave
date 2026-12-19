@@ -56,6 +56,7 @@ test("player shell and two screens on one timeline", async ({ page }, info) => {
   let leftDrift = left.drift;
   let rightDrift = right.drift;
   let delta = Number.POSITIVE_INFINITY;
+  let consecutive = 0;
   const offsetDeadline = Date.now() + 20_000;
   while (Date.now() < offsetDeadline) {
     leftOffset = (await page.locator("video.stage-video").getAttribute("data-sync-offset")) ?? "";
@@ -65,7 +66,10 @@ test("player shell and two screens on one timeline", async ({ page }, info) => {
     if (leftOffset !== "" && rightOffset !== "" && leftDrift !== "" && rightDrift !== "") {
       delta = Math.abs(Number(leftOffset) - Number(rightOffset));
       const settled = Math.abs(Number(leftDrift)) <= 40 && Math.abs(Number(rightDrift)) <= 40;
-      if (settled && delta < 50) break;
+      consecutive = settled && delta < 50 ? consecutive + 1 : 0;
+      if (consecutive >= 4) break;
+    } else {
+      consecutive = 0;
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
@@ -94,6 +98,7 @@ test("player shell and two screens on one timeline", async ({ page }, info) => {
       2,
     ),
   );
+  expect(consecutive, "four consecutive readings agree").toBeGreaterThanOrEqual(4);
   expect(sharedClock, "both playlists carry the same program date-time").toBe(true);
   expect(delta, `offsets ${leftOffset} and ${rightOffset}, drifts ${leftDrift} and ${rightDrift}`).toBeLessThan(50);
   expect(decoded, `video widths ${widths.join(", ")}`).toBe(true);

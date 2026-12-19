@@ -5,7 +5,7 @@ export const sportsMessages = {
   "sports.liveNow": "Live now",
   "sports.today": "Today",
   "sports.comingUp": "Coming up",
-  "sports.watchTogether": "Watch together",
+  "sports.watchTogether": "Watch side by side",
   "sports.everything": "Everything",
   "sports.all": "All",
   "sports.filters": "Leagues and teams",

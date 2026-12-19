@@ -11,6 +11,7 @@ set -uo pipefail
 # once. The startup benchmark would refuse the extra pictures on a small host,
 # so the check does not apply it. The budget has its own tests.
 export BROADWAVE_BENCH=0
+export BROADWAVE_E2E=1
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PORT=18499
 SRC_PORT=18500

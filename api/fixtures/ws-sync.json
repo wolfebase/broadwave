@@ -9,6 +9,7 @@
     "mode": "follow",
     "rate": 1,
     "room": "channel:1",
+    "timing": true,
     "version": 1
   },
   "type": "sync.state"

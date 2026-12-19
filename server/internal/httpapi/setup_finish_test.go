@@ -198,7 +198,7 @@ func TestSignalSummaryAndReadyLine(t *testing.T) {
 		great, ok, weak, lost int
 		want                  string
 	}{
-		{0, 0, 0, 0, "check"},
+		{0, 0, 0, 0, "skipped"},
 		{3, 1, 1, 0, "done"},
 		{1, 0, 2, 1, "check"},
 		{0, 0, 0, 4, "check"},

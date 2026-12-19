@@ -43,7 +43,10 @@ type RoomState struct {
 	Members   int     `json:"members"`
 	// Synced says someone chose Sync screens: every screen on the channel
 	// lines up with the room, including those that don't on their own.
-	Synced bool `json:"synced,omitempty"`
+	Synced    bool `json:"synced,omitempty"`
+	Timing    bool `json:"timing,omitempty"`
+	SyncRound int  `json:"syncRound,omitempty"`
+	adjusted  bool
 	// People names who is in a group room, so every screen can show it.
 	People []Person `json:"people,omitempty"`
 }
@@ -60,6 +63,7 @@ func (s RoomState) Target(now float64) float64 {
 }
 
 type Command struct {
+	Version   int     `json:"version,omitempty"`
 	Action    string  `json:"action"` // play, pause, seek, live, latency, stalled, ahead, behind, syncall
 	MediaTime float64 `json:"mediaTime,omitempty"`
 	Latency   string  `json:"latency,omitempty"`
@@ -164,6 +168,7 @@ func (r *Rooms) JoinAt(room string, channelID int64, earliest float64, latency s
 		r.rooms[room] = st
 		r.born[room] = now
 	}
+	st.adjusted = false
 	st.Members++
 	return *st
 }
@@ -453,6 +458,21 @@ func (r *Rooms) Apply(room string, c Command) (RoomState, error) {
 		if !st.Synced {
 			st.Synced = true
 			st.Version++
+		}
+		st.SyncRound++
+		return *st, nil
+	}
+	if c.Action == "settle" {
+		// A joining screen has already tried the playable edge. Accept only one
+		// fallback per join, against the version it actually measured. A large
+		// delay must never freeze the TV already playing.
+		gap := st.Target(nowMS) - c.MediaTime
+		if strings.HasPrefix(room, "channel:") && st.Members > 1 && st.Rate == 1 && !st.adjusted && c.Version == st.Version &&
+			gap > 20 && gap <= 2500 && c.MediaTime >= unixMS(now.Add(-latencies["stable"]-measureMargin)) {
+			st.AnchorServer, st.AnchorMedia = nowMS, c.MediaTime
+			st.Version++
+			st.adjusted = true
+			r.measured[room] = true
 		}
 		return *st, nil
 	}

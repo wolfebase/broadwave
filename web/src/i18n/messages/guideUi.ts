@@ -1,6 +1,8 @@
 import type { Message } from "../runtime.ts";
 
 export const guideUiMessages = {
+  "guideUi.match": "Match guide listings",
+  "guideUi.atTime": "Guide time",
   "guideUi.today": "Today",
   "guideUi.tomorrow": "Tomorrow",
   "guideUi.guide": "Guide",
@@ -41,7 +43,7 @@ export const guideUiMessages = {
   "guideUi.willRecord": "Will record",
   "guideUi.firstAired": "First aired {date}",
   "guideUi.watch": "Watch",
-  "guideUi.watchTogether": "Watch together",
+  "guideUi.watchTogether": "Watch side by side",
   "guideUi.stopRecording": "Stop recording",
   "guideUi.record": "Record",
   "guideUi.dontRecord": "Don't record",

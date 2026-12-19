@@ -24,7 +24,7 @@ import { CastButton } from "../../cast/CastButton";
 import { ChevronIcon, InfoIcon, ListIcon, RecordIcon, SideBySideIcon, SyncIcon } from "../../ui/icons";
 import { Progress } from "../../ui/primitives";
 import { useDialogFocus } from "../../ui/useDialogFocus";
-import { syncLiveText, syncPillText } from "./syncStatus";
+import { independent, screenState, syncLiveText, syncPillText } from "./syncStatus";
 import { isLayout, multiviewPath } from "../multiview/storage";
 import { useScoreMap } from "../sports/scores";
 import { movedTo, onSentHere, type SentNote } from "./moved";
@@ -719,11 +719,14 @@ export function LivePlayer({
     [channel, airing, now],
   );
 
-  const syncLabel = syncPillText(sync.state, together, sync.members);
+  const aligned = !together && sync.members > 1 && sync.state === "locked" && sync.timing?.aligned && Math.abs(sync.drift) <= 50;
+  const syncLabel = !together && sync.members > 1 && independent(sync.timing)
+    ? t("player.sync.separate", sync.members)
+    : syncPillText(sync.state, together, sync.members);
   // Set before the text is chosen, so a later off still says sync was on.
   const syncWasOn = useRef(false);
   if (sync.state !== "off") syncWasOn.current = true;
-  const syncSpoken = syncLiveText(sync.state, together, sync.members, syncWasOn.current);
+  const syncSpoken = syncLiveText(sync.state, together, sync.members, syncWasOn.current, Math.abs(sync.drift) <= 50 ? sync.timing : undefined);
   // Sync trims flip the state several times a second. A screen reader hears
   // the first state at once and a change once it has held, from the full player only.
   const [syncHeard, setSyncHeard] = useState("");
@@ -734,7 +737,7 @@ export function LivePlayer({
   }, [syncSpoken, syncHeard]);
   const syncBadge =
     syncing && sync.state !== "off" ? (
-      <button type="button" className={`sync-pill ${!together && sync.members <= 1 ? "locked" : sync.state}`} onClick={() => setPanel((p) => (p === "sync" ? "none" : "sync"))} aria-label={`${t("player.wholeHome")}, ${syncSpoken}`}>
+      <button type="button" className={`sync-pill ${aligned ? "locked" : sync.state === "locked" ? "waiting" : sync.state}`} onClick={() => setPanel((p) => (p === "sync" ? "none" : "sync"))} aria-label={`${t("player.wholeHome")}, ${syncSpoken}`}>
         <SyncIcon />
         {syncLabel}
       </button>
@@ -1113,7 +1116,20 @@ export function LivePlayer({
             </>
           ) : (
             <>
-              <p className="dim">{sync.members > 1 ? t("player.sameMomentCount", sync.members) : t("player.sameMoment")}</p>
+              <p className="dim">{aligned ? t("player.sameMomentCount", sync.members) : sync.members > 1 ? syncSpoken : t("player.sameMoment")}</p>
+              {sync.timing ? (
+                <ul className="together-list" aria-label={t("player.sync.details")}>
+                  {sync.timing.screens.map((s, i, all) => (
+                    <li key={`${s.id}-${i}`}>
+                      {s.name || s.id}{s.name && all.some((other) => other !== s && other.name === s.name) ? " · " + s.id.slice(0, 4) : ""} · {screenState(s.state)}
+                      {s.drift != null ? " · " + t("player.sync.ms", { value: s.drift }) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {sync.timing?.screens.some((s) => s.state === "manual" || s.state === "lost") ? (
+                <button type="button" className="btn primary" onClick={() => events().command(room, "syncall")}>{t("player.sync.align")}</button>
+              ) : null}
               <label className="switch-row">
                 <input
                   type="checkbox"

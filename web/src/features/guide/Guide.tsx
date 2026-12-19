@@ -82,7 +82,7 @@ export function Guide() {
   const layout = useLayout();
   const [filter, setFilterRaw] = useState<Filter>(readGuideFilter);
   const [query, setQueryRaw] = useState("");
-  const [when, setWhen] = useState<"now" | "tonight">("now");
+  const [when, setWhen] = useState<"now" | "tonight" | number>("now");
   const [sheet, setSheet] = useState<{ channel: Channel; airing?: Airing } | null>(null);
   const [focus, setFocus] = useState<{ row: number; at: number; id: number }>({ row: 0, at: now, id: 0 });
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -118,7 +118,10 @@ export function Guide() {
     const start = new Date(origin);
     start.setHours(0, 0, 0, 0);
     const out: number[] = [];
-    for (let t = start.getTime(); t < end && out.length < 3; t += 24 * 60 * MIN) out.push(t);
+    while (start.getTime() < end && out.length < 3) {
+      out.push(start.getTime());
+      start.setDate(start.getDate() + 1);
+    }
     return out;
   }, [origin, end]);
   const keys = useMemo(() => recordingKeys(planned, recordings), [planned, recordings]);
@@ -130,38 +133,40 @@ export function Guide() {
     return [...channels].sort((a, b) => (rank.get(a.id) ?? 10_000) - (rank.get(b.id) ?? 10_000));
   }, [channels, order]);
 
+  const selected = when === "tonight" ? primeTime(now) : when === "now" ? now : when;
+  const browseAt = grid ? now : selected;
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const windowEnd = now + 4 * 60 * MIN;
+    const windowEnd = browseAt + 4 * 60 * MIN;
     return ordered.filter((c) => {
       if (filter === "favorites" && !c.favorite) return false;
       const list = index.get(c.id) ?? [];
       if (filter === "recording") {
-        if (!list.some((a) => Date.parse(a.end) > now && isRecording(keys, a, now))) return false;
+        if (!list.some((a) => Date.parse(a.end) > browseAt && isRecording(keys, a, now))) return false;
       } else if (filter !== "all" && filter !== "favorites") {
-        if (!list.some((a) => Date.parse(a.end) > now && Date.parse(a.start) < windowEnd && categoryOf(a) === filter)) return false;
+        if (!list.some((a) => Date.parse(a.end) > browseAt && Date.parse(a.start) < windowEnd && categoryOf(a) === filter)) return false;
       }
       if (!q) return true;
       if (channelMatches(c, q, allChannels)) return true;
       return list.some((a) => a.title.toLowerCase().includes(q) || (a.subtitle ?? "").toLowerCase().includes(q));
     });
-  }, [ordered, allChannels, index, filter, query, now, keys]);
+  }, [ordered, allChannels, index, filter, query, now, keys, browseAt]);
 
   const kept = keptRow(rows, focus);
   if (kept.row !== focus.row || kept.id !== focus.id) setFocus({ ...focus, row: kept.row, id: kept.id });
 
   const counts = useMemo(() => {
-    const windowEnd = now + 4 * 60 * MIN;
+    const windowEnd = browseAt + 4 * 60 * MIN;
     const out: Partial<Record<Category, number>> = {};
     for (const c of channels) {
       const seen = new Set<Category>();
       for (const a of index.get(c.id) ?? []) {
-        if (Date.parse(a.end) > now && Date.parse(a.start) < windowEnd) seen.add(categoryOf(a));
+        if (Date.parse(a.end) > browseAt && Date.parse(a.start) < windowEnd) seen.add(categoryOf(a));
       }
       for (const cat of seen) out[cat] = (out[cat] ?? 0) + 1;
     }
     return out;
-  }, [channels, index, now]);
+  }, [channels, index, browseAt]);
 
   useEffect(() => {
     const media = window.matchMedia("(orientation: landscape) and (max-height: 520px)");
@@ -483,6 +488,9 @@ export function Guide() {
   }, [activeId, focus.row, focus.at, layout, view.width, view.height, channelW, headH]);
 
   if (!grid) {
+    const tomorrow = new Date(now);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setHours(0, 0, 0, 0);
     return (
       <div className="guide-page phone">
         <h1 className="sr-only">{t("guideUi.guide")}</h1>
@@ -495,13 +503,21 @@ export function Guide() {
           pressed={when}
           onNow={() => setWhen("now")}
           onTonight={() => setWhen("tonight")}
+          days={[tomorrow.getTime()]}
+          now={now}
+          selected={selected}
+          onTime={setWhen}
+          onDay={(day) => {
+            const clock = new Date(selected);
+            setWhen(new Date(day).setHours(clock.getHours(), clock.getMinutes(), 0, 0));
+          }}
           compact
         />
         {noListings ? <NoListings antenna={antenna} /> : null}
         {rows.length === 0 ? <NoMatch filter={filter} query={query} onClear={clearFilters} /> : null}
         <ul className="onnow-list">
           {rows.map((c) => {
-            const at = when === "tonight" ? primeTime(now) : now;
+            const at = selected;
             const a = airingAt(index, c.id, at);
             const n = nextAfter(index, c.id, a ? Date.parse(a.end) : at);
             const rec = a ? isRecording(keys, a, now) : null;
@@ -514,7 +530,9 @@ export function Guide() {
                       {rec ? <RecDot scheduled={rec === "scheduled"} /> : null}
                       {a?.title ?? emptyGuideLabel(index.get(c.id) ?? [], at)}
                     </span>
-                    <Progress value={progress(a, now)} category={categoryOf(a)} />
+                    {when === "now" ? <Progress value={progress(a, now)} category={categoryOf(a)} /> : a ? (
+                      <span className="onnow-next">{spanLabel(a)}</span>
+                    ) : null}
                     {n ? (
                       <span className="onnow-next">
                         {timeLabel(n.start)} {n.title}
@@ -829,6 +847,8 @@ function GuideControls({
   onTonight,
   onDay,
   compact,
+  selected,
+  onTime,
   pressed,
 }: {
   filter: Filter;
@@ -842,7 +862,9 @@ function GuideControls({
   onTonight: () => void;
   onDay?: (midnight: number) => void;
   compact?: boolean;
-  pressed?: "now" | "tonight";
+  selected?: number;
+  onTime?: (at: number) => void;
+  pressed?: "now" | "tonight" | number;
 }) {
   const tvLayout = useLayout() === "tv";
   const cats: Category[] = ["sports", "news", "movies", "kids"];
@@ -862,15 +884,27 @@ function GuideControls({
         <button type="button" className="pill-btn" aria-pressed={pressed ? pressed === "tonight" : undefined} onClick={onTonight}>
           {t("guideUi.tonight")}
         </button>
-        {!compact && days && now != null
+        {days && now != null
           ? days
               .filter((day) => !sameDay(day, now))
               .map((day) => (
-                <button key={day} type="button" className="pill-btn" onClick={() => onDay?.(day)}>
+                <button key={day} type="button" className="pill-btn" aria-pressed={compact ? typeof pressed === "number" && sameDay(pressed, day) : undefined} onClick={() => onDay?.(day)}>
                   {dayWord(day, now)}
                 </button>
               ))
           : null}
+        {compact && selected != null && now != null ? (
+          <label className="guide-time">
+            <span>{typeof pressed === "number" && !sameDay(selected, now) ? t("guideUi.atTime") : dayWord(selected, now)}</span>
+            <input type="time" aria-label={t("guideUi.atTime")}
+              value={[new Date(selected).getHours(), new Date(selected).getMinutes()].map((v) => String(v).padStart(2, "0")).join(":")}
+              onChange={(e) => {
+                if (!e.target.value) return;
+                const [h, m] = e.target.value.split(":").map(Number);
+                onTime?.(new Date(selected).setHours(h, m, 0, 0));
+              }} />
+          </label>
+        ) : null}
       </div>
       <div className="guide-chips" role="group" aria-label={t("guideUi.filter")}>
         <Chip on={filter === "all"} onClick={() => setFilter("all")}>

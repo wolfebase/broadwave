@@ -519,8 +519,17 @@ export type RoomState = {
   latencyMs?: number;
   version: number;
   members: number;
+  timing?: boolean;
+  syncRound?: number;
   synced?: boolean;
   people?: Person[];
+};
+
+export type RoomTiming = {
+  room: string;
+  version: number;
+  aligned: boolean;
+  screens: ScreenTiming[];
 };
 
 export type SDAccount = {
@@ -541,6 +550,17 @@ export type Screen = {
   name: string;
   kind: string;
   channelId?: number;
+};
+
+export type ScreenTiming = {
+  id: string;
+  name: string;
+  state: string;
+  mode: string;
+  drift?: number;
+  delay: number;
+  buffer: number;
+  correction: string;
 };
 
 export type SearchAiring = {

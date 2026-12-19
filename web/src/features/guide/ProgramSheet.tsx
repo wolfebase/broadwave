@@ -57,7 +57,7 @@ function useConfirmStep(ask: boolean) {
 
 export function ProgramSheet({ channel, airing: listed, onClose, onWatch }: { channel: Channel; airing?: Airing; onClose: () => void; onWatch: (c: Channel) => void }) {
   const airing = useAiringDetails(listed);
-  const { now, planned, recordings, passes, record, recordSeries, recordOnce, removePass, favorite, stopRecord, allChannels } = useData();
+  const { admin, now, planned, recordings, passes, record, recordSeries, recordOnce, removePass, favorite, stopRecord, allChannels } = useData();
   const shown = liveChannel(allChannels, channel);
   const player = usePlayer();
   const ref = useRef<HTMLDivElement>(null);
@@ -131,7 +131,7 @@ export function ProgramSheet({ channel, airing: listed, onClose, onWatch }: { ch
           ) : null}
           <div className="ps-tags">
             {airing?.new ? <span className="tag new">{t("guideUi.new")}</span> : null}
-            {airing?.live ? <span className="tag">{t("guideUi.live")}</span> : null}
+            {airing?.live && !onNow ? <span className="tag">{t("guideUi.live")}</span> : null}
             {airing?.premiere ? <span className="tag">{t("guideUi.premiere")}</span> : null}
             {airing?.finale ? <span className="tag">{t("guideUi.finale")}</span> : null}
             {airing?.rating ? <span className="tag">{airing.rating}</span> : null}
@@ -222,6 +222,14 @@ export function ProgramSheet({ channel, airing: listed, onClose, onWatch }: { ch
                 <RecordIcon className="tally" /> {t("guideUi.recordTime")}
               </button>
             )}
+            {!airing && admin ? (
+              <button type="button" className="btn" onClick={() => {
+                onClose();
+                navigate(`/settings/tuners?match=${channel.id}`);
+              }}>
+                {t("guideUi.match")}
+              </button>
+            ) : null}
           </div>
         </div>
       </div>

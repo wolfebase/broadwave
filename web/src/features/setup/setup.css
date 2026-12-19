@@ -438,8 +438,6 @@
 .setup-connect {
   display: grid;
   gap: var(--space-3);
-  padding-top: var(--space-6);
-  border-top: 1px solid var(--color-line);
 }
 
 .setup-connect-text {
@@ -455,7 +453,8 @@
   bottom: 0;
   z-index: 2;
   padding: var(--space-4) var(--space-6) max(var(--space-6), env(safe-area-inset-bottom));
-  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--color-canvas) 92%, transparent) 40%);
+  background: var(--color-canvas);
+  border-top: 1px solid var(--color-line);
 }
 
 .setup-foot-inner {
@@ -801,4 +800,32 @@
   background: color-mix(in srgb, var(--color-warning) 10%, var(--color-surface2));
   color: var(--color-text);
   overflow-wrap: anywhere;
+}
+
+.setup-room-dialog {
+  margin: auto;
+  background: var(--color-surface1);
+  color: var(--color-text);
+  width: min(36rem, 94vw);
+  max-height: 90dvh;
+  padding: clamp(16px, 4vw, 36px);
+  border-radius: 20px;
+  border: 1px solid var(--color-line);
+}
+.setup-room-dialog::backdrop { background: rgb(0 0 0 / 68%); }
+.setup-room-dialog form {
+  display: grid;
+  gap: var(--space-4);
+}
+.setup-foot-inner {
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.setup-check-text .btn { justify-self: start; margin-top: 8px; }
+@media (max-width: 480px) {
+  .setup-foot-inner > .btn { flex: 1 1 10rem; white-space: normal; padding-inline: 10px; }
+  .layout-phone .setup-foot-inner > .btn.primary { flex: 1 1 6rem; }
+  .setup-checks li[data-check="signal"] { grid-template-columns: auto minmax(0, 1fr); }
+  .setup-checks li[data-check="signal"] .setup-check-word { grid-column: 2; }
+  .setup-check-text .btn { max-width: 100%; white-space: normal; }
 }

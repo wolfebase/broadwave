@@ -133,10 +133,12 @@ export interface paths {
          * @description WebSocket for live updates and Whole-Home Sync. Every frame is `{"type", "data"}`.
          *
          *     Server to client: `hello` {serverTime, boot, versions} (boot names the server process; a new one means it restarted and every watch and room is gone; versions are the data counters {guide, channels, recordings, schedule, settings}, so a reconnecting app refetches only what moved), `clock` {t0, t1}, `activity` (Event),
-         *     `live.changed` (refetch tuners and sessions), `guide.changed`, `channels.changed`, `recordings.changed`, `schedule.changed`, `settings.changed` {version} (that data changed; refetch it; a burst of writes is one event), `sources.found` {found} (discovery found a different set of tuners or lineups; not sent when nothing changed), `sync.state` (RoomState), `groups.changed` (someone joined or left a group; refetch `/groups`), `game.alert` (GameAlert: a followed team's game starting or a close finish, on a channel this home gets; at most once per game and kind), `screen.watch` {channelId, from} (another screen sent this one a channel; see `/screens`), `screen.remote` {action, from} (a remote pressed a button for this screen; see `/screens/{id}/remote`), `client.revoked` {id} (a paired device was revoked; the device with that id is signed out and should show the sign-in screen), `remote.changed` (Away from home changed; an admin reads `/remote` and `/remote/cloudflare` again), `error` {code, message}.
+         *     `live.changed` (refetch tuners and sessions), `guide.changed`, `channels.changed`, `recordings.changed`, `schedule.changed`, `settings.changed` {version} (that data changed; refetch it; a burst of writes is one event), `sources.found` {found} (discovery found a different set of tuners or lineups; not sent when nothing changed), `sync.state` (RoomState), `sync.health` (RoomTiming in reply to a channel pulse), `groups.changed` (someone joined or left a group; refetch `/groups`), `game.alert` (GameAlert: a followed team's game starting or a close finish, on a channel this home gets; at most once per game and kind), `screen.watch` {channelId, from} (another screen sent this one a channel; see `/screens`), `screen.remote` {action, from} (a remote pressed a button for this screen; see `/screens/{id}/remote`), `client.revoked` {id} (a paired device was revoked; the device with that id is signed out and should show the sign-in screen), `remote.changed` (Away from home changed; an admin reads `/remote` and `/remote/cloudflare` again), `error` {code, message}.
          *
          *     Client to server: `here` {id, name, kind, channelId} (names this screen; `id` is the app's own stable id, 1-64 letters, digits, or `-`; kind is iphone, ipad, appletv, or web; `channelId` is the channel it plays alone, sent again on each change, so a screen with sync off still shows what it watches in `/screens`), `clock` {t0}, `sync.join` {room, channelId, latency}, `sync.leave` {room},
-         *     `sync.command` {room, action: play|pause|seek|live|latency|stalled, mediaTime, latency}. `stalled` steps a one-screen room or a multiview 2 s further from live, never past its latency target.
+         *     `sync.command` {room, action: play|pause|seek|live|latency|stalled|ahead|behind|settle|syncall, mediaTime, latency, version}. `stalled` steps a one-screen room or a multiview 2 s further from live, never past its latency target.
+         *     A channel advertising `timing` accepts `sync.pulse` {room, version, state, drift, mode, correction, delay, buffer}. All durations are ms. Only members of that version are sampled. Send once per second and on changes. The server supplies id and name, expires readings after four seconds and returns health to the sender. A missing or stale reply means alignment is unknown. `sync.report` is a separate, infrequent diagnostic summary.
+         *     `ahead` and `behind` give a measured frame to the room. A late joiner that cannot catch up can request `settle` with its version and reachable frame, once per join and at most 2.5 seconds. `syncall` asks live screens to align without overriding a personal pause or rewind.
          *     A join's `latency` (lowest|balanced|stable, the screen's default) applies only when the join starts the room. A room with an Apple screen in it plays at balanced or further back: AVPlayer never reaches lowest.
          *
          *     Rooms are `channel:<id>` (everyone on a channel, following live) or `group:<code>`
@@ -2194,6 +2196,30 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        RoomTiming: {
+            room: string;
+            version: number;
+            /** @description Every member has a fresh lock, within 50 ms of the target and less than 50 ms apart. */
+            aligned: boolean;
+            screens: components["schemas"]["ScreenTiming"][];
+        };
+        ScreenTiming: {
+            /** @description Short screen identifier for display only. */
+            id: string;
+            name: string;
+            /** @description locked, syncing, waiting, manual, paused, rewound, lost or unknown */
+            state: string;
+            /** @description auto, request or empty when unknown */
+            mode: string;
+            /** @description Playback minus target after sound compensation, ms. */
+            drift?: number;
+            /** @description Speaker compensation, ms. */
+            delay: number;
+            /** @description Buffered media ahead, ms. */
+            buffer: number;
+            /** @description none, hold, seek, slow, fast or empty when unknown */
+            correction: string;
+        };
         RoomState: {
             room: string;
             /** Format: int64 */
@@ -2212,6 +2238,10 @@ export interface components {
             latencyMs?: number;
             version: number;
             members: number;
+            /** @description This channel accepts sync.pulse and versioned settle requests. */
+            timing?: boolean;
+            /** @description Increments for each explicit request to sync live screens. */
+            syncRound?: number;
             /** @description Someone chose Sync screens: every screen on this channel lines up with the room, including screens that don't line up on their own. A new room starts false. */
             synced?: boolean;
             /** @description Group rooms only. Who is in the room; a screen that has not said what it is has an empty name and kind. */
