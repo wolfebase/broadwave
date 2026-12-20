@@ -4,12 +4,13 @@
 
 ### Changed
 
-- Web Home draws matchup artwork for NFL games when the guide identifies both teams. Names and colors come from the matchup. No image service is required.
+- Home fits small guide pictures and full-width backdrops to the screen. Programs without a picture get a design based on the event, series, episode or station. No image service is required.
 - The server reuses a series picture across episodes and can keep showing a recent copy if the guide provider is unavailable.
 - XMLTV program pictures can include backdrops, posters and stills. Large artwork can reach 1920 pixels wide.
 
 ### Fixed
 
+- Web Home checks the current program and score preference before showing a channel preview.
 - The optional movie and series lookup skips ambiguous matches. Hide scores recognizes more languages in recording categories.
 - Web Home keeps simultaneous games with different game IDs apart and shows a live game once when two stations start coverage at different times.
 
