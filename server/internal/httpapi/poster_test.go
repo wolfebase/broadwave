@@ -192,3 +192,16 @@ func TestAPosterAtFullWidthAndBeforeKickoff(t *testing.T) {
 		t.Fatal("the server's hideScores did not pick the pregame poster")
 	}
 }
+
+func TestPosterSportsWithoutEventID(t *testing.T) {
+	s := &Server{}
+	r := httptest.NewRequest(http.MethodGet, "/media/poster/1?scores=hide", nil)
+	for _, category := range []string{"Live, Sports event", "Deportes", "スポーツ", "رياضة", "体育", "스포츠", "Спорт", "Esportes"} {
+		if !s.posterHidesScore(r, store.Recording{Category: category}) {
+			t.Errorf("missed %s", category)
+		}
+	}
+	if s.posterHidesScore(r, store.Recording{Category: "Transport, Documentary"}) {
+		t.Fatal("transport matched sport")
+	}
+}

@@ -3,8 +3,6 @@ package httpapi
 import (
 	"bytes"
 	"context"
-	"crypto/sha1"
-	"encoding/hex"
 	"fmt"
 	"html"
 	"image"
@@ -13,15 +11,13 @@ import (
 	"image/png"
 	"io"
 	"net/http"
-	"os"
-	"path/filepath"
-
-	"broadwave/internal/fetchguard"
 	"strconv"
 	"strings"
 	"time"
 
 	_ "image/gif"
+
+	"broadwave/internal/fetchguard"
 )
 
 func (s *Server) art(w http.ResponseWriter, r *http.Request) {
@@ -45,62 +41,27 @@ func (s *Server) art(w http.ResponseWriter, r *http.Request) {
 	if width < 32 {
 		width = 32
 	}
-	if width > 960 {
-		width = 960
+	limit := 960
+	if kind == "airing" {
+		limit = 1920
 	}
+	width = min(width, limit)
 	rawURL = strings.TrimSpace(rawURL)
 	if rawURL == "" || (!strings.HasPrefix(rawURL, "https://") && !strings.HasPrefix(rawURL, "http://")) {
 		writePlaceholder(w, label)
 		return
 	}
-	sum := sha1.Sum([]byte(rawURL))
-	name := fmt.Sprintf("%s-%d-w%d-%s", kind, id, width, hex.EncodeToString(sum[:4]))
-	dir := ""
-	if s.Hub != nil && s.Hub.Dir != "" {
-		dir = filepath.Join(s.Hub.Dir, "art")
-	}
-	if dir != "" {
-		if body, ctype, ok := readCached(dir, name); ok {
-			if knownW == 0 || knownH == 0 {
-				if pw, ph, perr := probeArtSize(r.Context(), rawURL); perr == nil {
-					_ = s.Store.SetArtworkSize(r.Context(), kind, id, pw, ph)
-				}
-			}
-			w.Header().Set("Content-Type", ctype)
-			w.Header().Set("Cache-Control", "public, max-age=86400")
-			_, _ = w.Write(body)
-			return
-		}
-	}
-	body, ctype, nativeW, nativeH, err := fetchArt(r.Context(), rawURL, width)
+	picture, err := s.guidePicture(r.Context(), rawURL, width)
 	if err != nil {
 		writePlaceholder(w, label)
 		return
 	}
-	if nativeW > 0 && nativeH > 0 {
-		_ = s.Store.SetArtworkSize(r.Context(), kind, id, nativeW, nativeH)
+	if knownW == 0 || knownH == 0 {
+		_ = s.Store.SetArtworkSize(r.Context(), kind, id, picture.width, picture.height)
 	}
-	if dir != "" {
-		_ = os.MkdirAll(dir, 0o755)
-		ext := ".jpg"
-		if ctype == "image/png" {
-			ext = ".png"
-		}
-		_ = os.WriteFile(filepath.Join(dir, name+ext), body, 0o644)
-	}
-	w.Header().Set("Content-Type", ctype)
+	w.Header().Set("Content-Type", picture.mime)
 	w.Header().Set("Cache-Control", "public, max-age=86400")
-	_, _ = w.Write(body)
-}
-
-func readCached(dir, name string) ([]byte, string, bool) {
-	for _, item := range []struct{ ext, ctype string }{{".jpg", "image/jpeg"}, {".png", "image/png"}} {
-		body, err := os.ReadFile(filepath.Join(dir, name+item.ext))
-		if err == nil && len(body) > 0 {
-			return body, item.ctype, true
-		}
-	}
-	return nil, "", false
+	_, _ = w.Write(picture.body)
 }
 
 func getArtBytes(ctx context.Context, rawURL string) ([]byte, error) {
@@ -118,18 +79,6 @@ func getArtBytes(ctx context.Context, rawURL string) ([]byte, error) {
 		return nil, fmt.Errorf("art returned %s", res.Status)
 	}
 	return io.ReadAll(io.LimitReader(res.Body, 4<<20))
-}
-
-func probeArtSize(ctx context.Context, rawURL string) (int, int, error) {
-	raw, err := getArtBytes(ctx, rawURL)
-	if err != nil {
-		return 0, 0, err
-	}
-	cfg, _, err := image.DecodeConfig(bytes.NewReader(raw))
-	if err != nil {
-		return 0, 0, err
-	}
-	return cfg.Width, cfg.Height, nil
 }
 
 func fetchArt(ctx context.Context, rawURL string, width int) ([]byte, string, int, int, error) {

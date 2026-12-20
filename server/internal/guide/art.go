@@ -1,6 +1,9 @@
 package guide
 
-import "strconv"
+import (
+	"strconv"
+	"strings"
+)
 
 // ArtLayout chooses how a picture can be shown.
 // A full-bleed hero needs a landscape image at least 1280 px wide,
@@ -49,4 +52,52 @@ func PickIcon(icons []iconEl) (src string, width, height int) {
 		}
 	}
 	return src, width, height
+}
+
+// XMLTV image sizes are relative ranks, never pixel counts. Only direct
+// children of programme are eligible. An actor can carry a portrait too.
+type programmeImage struct {
+	Type   string `xml:"type,attr"`
+	Orient string `xml:"orient,attr"`
+	Size   string `xml:"size,attr"`
+	URL    string `xml:",chardata"`
+}
+
+func (p programme) picture() (string, int, int) {
+	icon, w, h := PickIcon(p.Icons)
+	if w >= 1280 && h > 0 && w > h {
+		return icon, w, h
+	}
+	best, score := "", -1
+	for _, item := range p.Images {
+		src := cleanIcon(item.URL)
+		if src == "" {
+			continue
+		}
+		rank := 0
+		switch strings.ToLower(strings.TrimSpace(item.Type)) {
+		case "backdrop":
+			rank = 12
+		case "still":
+			rank = 8
+		case "poster":
+			rank = 4
+		case "":
+		default:
+			continue
+		}
+		if strings.EqualFold(item.Orient, "L") {
+			rank += 20
+		}
+		if size, err := strconv.Atoi(item.Size); err == nil && size >= 1 && size <= 3 {
+			rank += size
+		}
+		if rank > score {
+			best, score = src, rank
+		}
+	}
+	if best != "" && (icon == "" || score >= 8) {
+		return best, 0, 0
+	}
+	return icon, w, h
 }

@@ -44,17 +44,18 @@ type episodeNum struct {
 }
 
 type programme struct {
-	Start   string       `xml:"start,attr"`
-	Stop    string       `xml:"stop,attr"`
-	Channel string       `xml:"channel,attr"`
-	Title   []string     `xml:"title"`
-	Sub     []string     `xml:"sub-title"`
-	Desc    []string     `xml:"desc"`
-	Cats    []string     `xml:"category"`
-	EpNums  []episodeNum `xml:"episode-num"`
-	Icons   []iconEl     `xml:"icon"`
-	Date    string       `xml:"date"`
-	Series  string       `xml:"series-id"`
+	Start   string           `xml:"start,attr"`
+	Stop    string           `xml:"stop,attr"`
+	Channel string           `xml:"channel,attr"`
+	Title   []string         `xml:"title"`
+	Sub     []string         `xml:"sub-title"`
+	Desc    []string         `xml:"desc"`
+	Cats    []string         `xml:"category"`
+	EpNums  []episodeNum     `xml:"episode-num"`
+	Icons   []iconEl         `xml:"icon"`
+	Images  []programmeImage `xml:"image"`
+	Date    string           `xml:"date"`
+	Series  string           `xml:"series-id"`
 	Rating  *struct {
 		Value string `xml:"value"`
 	} `xml:"rating"`
@@ -313,7 +314,7 @@ func Parse(data []byte, channels []store.Channel) ([]store.Airing, map[int64]str
 			continue
 		}
 		programID, label, season, episode := episodeDetail(p.EpNums)
-		imageURL, imageW, imageH := PickIcon(p.Icons)
+		imageURL, imageW, imageH := p.picture()
 		video, audio, cc := p.features()
 		out = append(out, store.Airing{
 			Video: video, Audio: audio, CC: cc,

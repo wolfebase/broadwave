@@ -105,3 +105,54 @@ func TestFetchArtRefusesAHugeHeader(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestAiringArtSharesFullWidthAcrossEpisodes(t *testing.T) {
+	st := testStore(t)
+	ctx := t.Context()
+	if err := st.UpsertDevice(ctx, hdhr.Device{DeviceID: "D", FriendlyName: "DUO", BaseURL: "http://127.0.0.1", TunerCount: 1}, []hdhr.Channel{{GuideNumber: "4.1", GuideName: "KBWV"}}); err != nil {
+		t.Fatal(err)
+	}
+	channels, err := st.Channels(ctx, false)
+	if err != nil || len(channels) != 1 {
+		t.Fatal(err)
+	}
+	var src bytes.Buffer
+	if err := png.Encode(&src, image.NewRGBA(image.Rect(0, 0, 2048, 128))); err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { calls++; _, _ = w.Write(src.Bytes()) }))
+	defer origin.Close()
+	now := time.Now().UTC().Truncate(time.Minute)
+	var rows []store.Airing
+	for i := range 2 {
+		start := now.Add(time.Duration(i) * time.Hour)
+		rows = append(rows, store.Airing{ChannelID: channels[0].ID, Title: "Series", Episode: i + 1, ImageURL: origin.URL + "/show", Start: start, End: start.Add(time.Hour)})
+	}
+	if err := st.ReplaceAirings(ctx, rows); err != nil {
+		t.Fatal(err)
+	}
+	h := (&Server{Store: st, Hub: &live.Hub{Dir: t.TempDir()}}).Handler()
+	list := func() []store.Airing {
+		saved, err := st.Airings(ctx, now, now.Add(3*time.Hour))
+		if err != nil || len(saved) != 2 {
+			t.Fatalf("list: %v, count %d", err, len(saved))
+		}
+		return saved
+	}
+	for _, a := range list() {
+		res := get(t, h, "/media/art/airing/"+strconv.FormatInt(a.ID, 10)+"?w=2400")
+		cfg, _, err := image.DecodeConfig(res.Body)
+		if err != nil || cfg.Width != 1920 {
+			t.Fatalf("got %d, %v", cfg.Width, err)
+		}
+	}
+	for _, a := range list() {
+		if a.ImageWidth != 2048 || a.ImageHeight != 128 {
+			t.Fatalf("native dimensions lost on episode %d", a.Episode)
+		}
+	}
+	if calls != 1 {
+		t.Fatalf("expected one request, got %d", calls)
+	}
+}

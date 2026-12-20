@@ -3155,7 +3155,7 @@ paths:
         - in: query
           name: w
           schema: { type: integer, default: 320 }
-          description: Width in pixels, from 32 to 960. A smaller picture is not enlarged.
+          description: Width in pixels, from 32 to 1920 for a listing or 32 to 960 for a channel logo. A smaller picture keeps its native size.
       responses:
         "200":
           description: |

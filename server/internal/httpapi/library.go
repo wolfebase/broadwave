@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"broadwave/internal/disk"
+	"broadwave/internal/guide"
 	"broadwave/internal/live"
 	"broadwave/internal/nfo"
 	"broadwave/internal/store"
@@ -638,7 +639,7 @@ func (s *Server) poster(w http.ResponseWriter, r *http.Request) {
 // scores=show while the server hides scores: its picture comes from before
 // kickoff instead of wherever a scene is.
 func (s *Server) posterHidesScore(r *http.Request, rec store.Recording) bool {
-	game := rec.GameID != "" || strings.Contains(strings.ToLower(rec.Category), "sport")
+	game := rec.GameID != "" || guide.SportsCategory(rec.Category)
 	switch r.URL.Query().Get("scores") {
 	case "hide":
 		return game

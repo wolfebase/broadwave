@@ -207,3 +207,24 @@ func TestParseSaysWhenAFeedHasNoPrograms(t *testing.T) {
 		t.Fatalf("%v %v", rows, err)
 	}
 }
+
+func TestProgrammePictures(t *testing.T) {
+	const header = `<tv><channel id="4.1"><display-name>4.1</display-name></channel><programme channel="4.1" start="20260922150000 -0500" stop="20260922153000 -0500"><title>旅の記憶</title>`
+	const footer = `</programme></tv>`
+	for _, tc := range []struct {
+		name, markup, want string
+		width              int
+	}{
+		{"landscape", `<icon src="https://x/small" width="360" height="270"/><image type="poster" orient="P" size="3">https://x/portrait</image><image type="backdrop" size="1" orient="L">https://x/first</image><image type="backdrop" size="3" orient="L"> https://x/wide </image><image type="backdrop" size="3" orient="L">https://x/other</image>`, "https://x/wide", 0},
+		{"existing high resolution", `<icon src="https://x/original" width="1920" height="1080"/><image type="still">https://x/small</image>`, "https://x/original", 1920},
+		{"portrait", `<image type="poster" size="2">https://x/vertical</image>`, "https://x/vertical", 0},
+		{"no cast or local files", `<credits><actor><image type="poster">https://x/head</image></actor></credits><image type="person">https://x/cast</image><image type="backdrop">file:///unavailable</image>`, "", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rows, _, err := Parse([]byte(header+tc.markup+footer), []store.Channel{{ID: 2, GuideNumber: "4.1"}})
+			if err != nil || len(rows) != 1 || rows[0].ImageURL != tc.want || rows[0].ImageWidth != tc.width {
+				t.Fatalf("picture %+v %v", rows, err)
+			}
+		})
+	}
+}
