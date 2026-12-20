@@ -35,7 +35,7 @@ function kindOf(rec: Recording): Exclude<Kind, "all"> {
 }
 
 /** "S2 E5", "E5", the guide's own label, or "". */
-export function episodeTag(rec: Recording) {
+export function episodeTag(rec: Pick<Recording, "season" | "episode" | "episodeLabel">) {
   if (rec.season && rec.episode) return t("library.episodeBoth", { season: rec.season, episode: rec.episode });
   if (rec.episode) return t("library.episodeOnly", { episode: rec.episode });
   return rec.episodeLabel ?? "";
@@ -46,7 +46,7 @@ export function recordingSubject(rec: Pick<Recording, "title" | "subtitle" | "se
   const title = rec.title.replace(/\s+/g, " ").trim();
   const sub = (rec.subtitle ?? "").replace(/\s+/g, " ").trim();
   const head = sub && sub.toLowerCase() !== title.toLowerCase() ? `${title}, ${sub}` : title;
-  const tag = episodeTag(rec as Recording);
+  const tag = episodeTag(rec);
   return tag ? `${tag}, ${head}` : head;
 }
 

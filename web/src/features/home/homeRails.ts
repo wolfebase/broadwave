@@ -2,11 +2,12 @@ import { formatDateTime } from "../../i18n/runtime.ts";
 import type { Airing, Device } from "../../types";
 
 /**
- * One entry per rail. A game is the same game at the same minute on any
- * station. Any other show is one entry however many airings it has: a
- * sitcom about football is not four cards.
+ * Stations may start coverage of one live game at different times.
+ * Keep later replays distinct. Without an ID use the title and airtime.
  */
-export function gameKey(airing: Pick<Airing, "title" | "start"> & { category?: string; subtitle?: string }): string {
+export function gameKey(airing: Pick<Airing, "title" | "start" | "gameId" | "live"> & { category?: string; subtitle?: string }): string {
+  const event = airing.gameId?.trim();
+  if (event) return airing.live ? `live:${event}` : `game:${event}|${Date.parse(airing.start)}`;
   const title = airing.title.trim().toLowerCase();
   const game = /\bsports?\b/i.test(airing.category ?? "") || /\s(at|vs\.?|@)\s/i.test(`${airing.title} ${airing.subtitle ?? ""}`);
   return game ? `${title}|${Date.parse(airing.start)}` : title;

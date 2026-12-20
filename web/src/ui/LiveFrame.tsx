@@ -6,8 +6,8 @@ import { useHasFrame } from "./frames";
  * the screen, and invisible until it loads. An image with the hidden attribute
  * never loads lazily, so the wait is a class.
  */
-export function LiveFrame({ id, width = 480, className }: { id: number; width?: 480 | 1280; className?: string }) {
-  const listed = useHasFrame(id);
+export function LiveFrame({ id, since, width = 480, className }: { id: number; since?: string; width?: 480 | 1280; className?: string }) {
+  const listed = useHasFrame(id, since);
   const [state, setState] = useState<"wait" | "on" | "gone">("wait");
   if (!listed || state === "gone") return null;
   return (

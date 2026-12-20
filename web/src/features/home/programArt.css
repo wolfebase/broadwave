@@ -1,0 +1,259 @@
+.program-art,
+.design,
+.guide-picture {
+  display: block;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.program-art {
+  isolation: isolate;
+  container-type: inline-size;
+}
+
+.program-art .football-scene {
+  position: absolute;
+  inset: 0;
+}
+
+/* A native-size cover and its own color wash share one decoded image.
+   Missing files and the server's text placeholder leave the design intact. */
+.guide-picture {
+  display: grid;
+  place-items: center;
+  visibility: hidden;
+}
+
+.guide-picture:not([data-shape=""]) {
+  background: var(--color-canvas);
+  visibility: visible;
+}
+
+.picture-wash {
+  position: absolute;
+  inset: -10%;
+  width: 120%;
+  height: 120%;
+  object-fit: cover;
+  filter: blur(3cqw) saturate(1.4);
+  opacity: .75;
+}
+
+.picture-main {
+  position: absolute;
+  z-index: 1;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.guide-picture[data-shape="standard"] .picture-main {
+  width: 100%;
+  height: 100%;
+}
+
+.program-art .nc-frame,
+.home .hero .program-art .art-sharp,
+.guide-picture[data-shape="wide"] .picture-main {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  border-radius: 0;
+  transform: none;
+  box-shadow: none;
+}
+
+.design {
+  --glow: hsl(var(--hue) 90% 64%);
+  --shade: hsl(calc(var(--hue) + var(--turn) + 38) 86% 52%);
+  --sky: hsl(calc(var(--hue) - 17) 77% 18%);
+  --night: hsl(calc(var(--hue) + 12) 60% 7%);
+  background:
+    radial-gradient(ellipse at 68% 68%, var(--shade), transparent 59%),
+    linear-gradient(155deg, var(--night), var(--sky) 46%, var(--glow));
+  color: white;
+  overflow: hidden;
+}
+
+.design-focus {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+  isolation: isolate;
+}
+
+.design-focus::before,
+.design-focus::after,
+.design-object,
+.design-object::before,
+.design-object::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+
+/* A sequence of ridgelines against a sun. */
+.design:is([data-motif="horizon"], [data-motif="dunes"]) .design-object {
+  top: 12%;
+  left: calc(25% + var(--turn) * .34%);
+  width: 32%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(150deg, white, color-mix(in srgb, var(--glow) 35%, white) 52%, transparent);
+  box-shadow: 0 0 22cqw var(--glow);
+}
+
+.design:is([data-motif="horizon"], [data-motif="dunes"]) .design-focus::before,
+.design:is([data-motif="horizon"], [data-motif="dunes"]) .design-focus::after {
+  inset: 24% -10% -8%;
+  z-index: 1;
+  clip-path: polygon(0 23%, 12% 16%, 16% 21%, 21% 18%, 31% 40%, 39% 29%, 51% 46%, 76% 16%, 80% 21%, 85% 13%, 100% 31%, 100% 100%, 0 100%);
+  background: linear-gradient(15deg, var(--night) 16%, var(--sky) 42%, var(--glow));
+}
+
+.design:is([data-motif="horizon"], [data-motif="dunes"]) .design-focus::after {
+  top: 49%;
+  transform: scaleX(-1.25);
+  background: linear-gradient(-12deg, var(--night) 38%, var(--sky));
+}
+
+.design[data-motif="dunes"] .design-focus::before {
+  clip-path: ellipse(68% 68% at 16% 98%);
+}
+
+.design[data-motif="dunes"] .design-focus::after {
+  clip-path: ellipse(79% 97% at 7% 102%);
+}
+
+/* Orbit, broadcast signal and news treatments. */
+.design:is([data-motif="eclipse"], [data-motif="orbit"], [data-motif="world"], [data-motif="signal"]) .design-object {
+  width: 41%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(calc(var(--turn) * 1deg - 45deg));
+  background: radial-gradient(circle at 64% 75%, var(--night) 32%, var(--sky) 56%, var(--glow) 75%, white 79%);
+  box-shadow: 0 -1cqw 12cqw var(--glow), 0 -.4cqw .6cqw rgb(255 255 255 / 65%);
+}
+
+.design:is([data-motif="eclipse"], [data-motif="orbit"]) .design-focus::before {
+  inset: 0;
+  opacity: .65;
+  background:
+    radial-gradient(circle at 55% 33%, white .11cqw, transparent .24cqw) 0 0 / 8.1cqw 13cqw,
+    radial-gradient(circle at 10% 95%, white .14cqw, transparent .32cqw) 0 0 / 14cqw 10cqw;
+}
+
+.design[data-motif="orbit"] .design-object::after,
+.design[data-motif="world"] .design-object::after {
+  inset: 27% -45% 26%;
+  border-radius: 50%;
+  border: 1cqw solid rgb(255 255 255 / 53%);
+  border-bottom: 3cqw solid var(--glow);
+  border-top-color: transparent;
+  transform: rotate(-18deg);
+}
+
+.design[data-motif="world"] {
+  --glow: hsl(212 90% 64%);
+  --shade: var(--cat-news);
+}
+
+.design[data-motif="world"] .design-object::before {
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(white 21%, transparent 31%) 0 0 / 1.7cqw 1.7cqw;
+  mask-image: linear-gradient(133deg, white, transparent 74%);
+}
+
+.design[data-motif="signal"] {
+  background:
+    repeating-linear-gradient(124deg, transparent 0 6%, rgb(255 255 255 / 4%) 6% 6.5%),
+    linear-gradient(110deg, var(--night), var(--sky) 59%, var(--glow));
+}
+
+.design[data-motif="signal"] .design-object {
+  width: 65%;
+  opacity: .48;
+}
+
+.design-mark {
+  position: absolute;
+  inset: 50% 5% auto;
+  transform: translateY(-50%) skewX(-9deg);
+  text-align: center;
+  font-size: 22cqw;
+  font-weight: 900;
+  letter-spacing: -.06em;
+  text-shadow: 0 1.5cqw 4cqw var(--night);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A neutral stadium palette. The initials are decorative and never replace
+   the full names. No attempt to infer colors, leagues or scores. */
+.design[data-motif="arena"] {
+  --split: 49%;
+  background:
+    radial-gradient(ellipse at 48% -40%, white, transparent 36%),
+    repeating-linear-gradient(113deg, transparent 0 7%, rgb(255 255 255 / 5%) 7% 7.5%),
+    linear-gradient(113deg, var(--sky), var(--glow) var(--split), white calc(var(--split) + .25%), var(--night) calc(var(--split) + .75%), var(--shade) 91%);
+}
+
+@media (min-width: 801px) {
+  .hero .design[data-motif="arena"] {
+    --split: 68%;
+  }
+}
+
+.design[data-motif="arena"] .design-focus::before,
+.design[data-motif="arena"] .design-focus::after {
+  left: 9%;
+  top: 10%;
+  width: 31%;
+  height: 12%;
+  transform: rotate(-8deg) skewX(-15deg);
+  background: radial-gradient(circle, white 14%, transparent 56%) 0 0 / 10% 50%;
+  filter: drop-shadow(0 .7cqw 1cqw white);
+}
+
+.design[data-motif="arena"] .design-focus::after {
+  left: auto;
+  right: 9%;
+  transform: rotate(8deg) skewX(-15deg);
+}
+
+.duel {
+  position: absolute;
+  inset: 28% 4% 23%;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  font-size: 20cqw;
+  letter-spacing: -.07em;
+  transform: skewX(-9deg);
+  text-shadow: 0 1.5cqw 4cqw var(--night);
+}
+
+.duel b {
+  font-weight: 950;
+}
+
+.design[data-motif="arena"] .design-object {
+  inset: 78% -20% -20%;
+  background: linear-gradient(0deg, var(--night) 40%, transparent);
+  border-radius: 50%;
+  border-top: 1cqw solid rgb(255 255 255 / 62%);
+  box-shadow: 0 -2cqw 0 rgb(255 255 255 / 22%);
+}

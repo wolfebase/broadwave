@@ -5,6 +5,7 @@ import { events } from "../lib/events";
 // One read for every card. A preview is requested only after the server lists it.
 const every = 60_000;
 let ids = new Set<number>();
+let captures = new Map<number, number>();
 const listeners = new Set<() => void>();
 let started = false;
 let timer = 0;
@@ -14,18 +15,13 @@ function emit() {
   for (const fn of listeners) fn();
 }
 
-function same(a: Set<number>, b: Set<number>) {
-  if (a.size !== b.size) return false;
-  for (const id of a) if (!b.has(id)) return false;
-  return true;
-}
-
 async function refresh() {
   try {
     const body = await getFrames();
-    const next = new Set(body.channels);
-    if (same(ids, next)) return;
-    ids = next;
+    ids = new Set(body.channels);
+    // An older server may have only a channel list. New servers explicitly
+    // mark grabs of the previous show, including inter-program breaks.
+    captures = new Map(body.frames?.map((f) => [f.id, f.earlier ? 0 : f.at * 1000]));
     emit();
   } catch {
     // A missed read keeps the last list. The next minute tries again.
@@ -77,6 +73,9 @@ function subscribe(fn: () => void) {
   };
 }
 
-export function useHasFrame(id: number) {
-  return useSyncExternalStore(subscribe, () => ids.has(id), () => false);
+export function useHasFrame(id: number, since?: string) {
+  return useSyncExternalStore(subscribe, () => {
+    const at = captures.get(id);
+    return ids.has(id) && (!since || at === undefined || at >= Date.parse(since));
+  }, () => false);
 }

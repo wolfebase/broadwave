@@ -7,24 +7,43 @@ import { usePlayer } from "../../app/player";
 import { navigate } from "../../app/router";
 import { actionName } from "../../lib/actionName";
 import { channelName } from "../../lib/channelName";
-import { airingAt, categoryLabel, categoryOf, dayLabel, minutesLeft, nextAfter, progress, timeLabel, type Category } from "../../lib/guide";
+import { airingAt, categoryLabel, dayLabel, minutesLeft, nextAfter, progress, timeLabel, type Category } from "../../lib/guide";
 import type { Airing, Channel, TeamFollow } from "../../types";
 import { PlayIcon, RecordIcon } from "../../ui/icons";
 import { continueWatching } from "../library/resume";
 import { isLayout, layoutForCount, layoutLabel, multiviewPath, savedSets } from "../multiview/storage";
-import { ArtFrame } from "../../ui/ArtFrame";
-import { useHasFrame } from "../../ui/frames";
-import { LiveFrame } from "../../ui/LiveFrame";
 import { Atsc3Tag, ChannelBadge, Empty, LiveDot, Progress } from "../../ui/primitives";
 import { RecordingCard, Shelf } from "../../ui/shelf";
-import { bareDate, gameHeading, isGame } from "../sports/listing";
+import { bareDate, isGame } from "../sports/listing";
 import { gameKey, missingTuners } from "./homeRails";
 import { recordingOn } from "../../lib/recordingOn";
+import { footballArt } from "./football";
+import { episodeTag } from "../library/model";
+import { homeCategory, homeHeading } from "./programIdentity";
+import { ProgramArt } from "./ProgramArt";
 import "./home.css";
+import "./homeArt.css";
 
 const t = bind(homeMessages);
 
 type Live = { channel: Channel; airing?: Airing; cat: Category };
+
+function detail(a: Airing) {
+  const { title, subtitle } = homeHeading(a);
+  const sub = subtitle !== title && !bareDate(subtitle) ? subtitle : "";
+  const tag = episodeTag(a);
+  return [tag, tag === sub ? "" : sub].filter(Boolean).join(" · ");
+}
+
+function CardTitle({ airing, fallback }: { airing: Airing; fallback: string }) {
+  const sub = detail(airing);
+  return (
+    <span className="nc-heading">
+      <span className="nc-title" dir="auto">{homeHeading(airing).title.trim() || fallback}</span>
+      {sub ? <span className="nc-detail" dir="auto">{sub}</span> : null}
+    </span>
+  );
+}
 
 function mentions(text: string, name: string) {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -32,8 +51,11 @@ function mentions(text: string, name: string) {
 }
 
 export function Home() {
-  const { channels, index, now, recordings, ready, settled, record, stopRecord, devices, admin, refresh } = useData();
+  const { channels, index, now, recordings, ready, channelsReady, settled, record, stopRecord, devices, admin, refresh, settings } = useData();
   const player = usePlayer();
+  // Saved listings can paint before this visit's settings. A watcher-only
+  // device cannot read the household preference. Use local art until safe.
+  const imagePolicy = !channelsReady ? "wait" : !admin || settings.hideScores === "1" ? "safe" : "all";
   const [teams, setTeams] = useState<TeamFollow[]>([]);
   useEffect(() => {
     getTeams().then((r) => setTeams(r.teams)).catch(() => setTeams([]));
@@ -43,18 +65,19 @@ export function Home() {
     () =>
       channels.map((channel) => {
         const airing = airingAt(index, channel.id, now);
-        return { channel, airing, cat: categoryOf(airing) };
+        return { channel, airing, cat: homeCategory(airing) };
       }),
     [channels, index, now],
   );
 
   const hero = useMemo(() => {
     // A game leads; a sports talk show or a sitcom about a team does not.
-    const score = (l: Live) => (l.airing && isGame(l.airing) ? 4 : 0) + (l.channel.favorite ? 2 : 0) + (l.airing ? 1 : 0) + (l.channel.hd ? 0.5 : 0);
+    const score = (l: Live) => (l.cat === "sports" && l.airing && isGame(l.airing) ? 4 : 0) + (l.channel.favorite ? 2 : 0) + (l.airing ? 1 : 0) + (l.channel.hd ? 0.5 : 0);
     return [...live].sort((a, b) => score(b) - score(a))[0];
   }, [live]);
-  const heading = hero?.cat === "sports" && hero.airing ? gameHeading(hero.airing) : hero?.airing;
-  const heroFrame = useHasFrame(hero?.channel.id ?? 0);
+  const heading = hero?.airing ? homeHeading(hero.airing) : undefined;
+  const sub = hero?.airing ? detail(hero.airing) : "";
+  const football = footballArt(hero?.airing);
 
   // Every channel is on the air, listed or not. A fresh antenna install has no guide yet.
   const onNow = useMemo(
@@ -84,7 +107,7 @@ export function Home() {
     for (const channel of channels) {
       for (const a of index.get(channel.id) ?? []) {
         const s = Date.parse(a.start);
-        if (Date.parse(a.end) > now && s < until && categoryOf(a) === "sports" && isGame(a)) out.push({ channel, airing: a });
+        if (Date.parse(a.end) > now && s < until && homeCategory(a) === "sports" && isGame(a)) out.push({ channel, airing: a });
       }
     }
     // A game on two stations, or already under Your teams, shows once.
@@ -104,7 +127,7 @@ export function Home() {
     return uniqueGames(
       channels
         .map((channel) => ({ channel, airing: airingAt(index, channel.id, at) }))
-        .filter((x): x is { channel: Channel; airing: Airing } => !!x.airing && categoryOf(x.airing) !== "other"),
+        .filter((x): x is { channel: Channel; airing: Airing } => !!x.airing && homeCategory(x.airing) !== "other"),
     )
       .filter((x) => !taken.has(gameKey(x.airing)))
       .slice(0, 14);
@@ -143,25 +166,19 @@ export function Home() {
     <div className="home">
       {hero ? (
         <section className="hero" data-cat={hero.cat}>
-          {hero.airing?.imageUrl ? (
-            <ArtFrame src={`/media/art/airing/${hero.airing.id}?w=960`} width={hero.airing.imageWidth} height={hero.airing.imageHeight} />
-          ) : heroFrame ? (
-            <ArtFrame src={`/api/v1/channels/${hero.channel.id}/frame?w=1280`} width={1280} height={720} />
-          ) : null}
+          <ProgramArt policy={imagePolicy} airing={hero.airing} station={hero.channel.displayNumber} liveChannel={hero.channel.id} featured />
           <div className="hero-glow" aria-hidden="true" />
-          {/* The outlined number fills a hero that has no picture; over art it is clutter. */}
-          {hero.airing?.imageUrl || heroFrame ? null : (
-            <div className="hero-num" aria-hidden="true">
-              {hero.channel.displayNumber}
-            </div>
-          )}
           <div className="hero-body">
             <div className="hero-meta">
               <LiveDot label={t("home.liveNow")} />
-              {hero.cat !== "other" ? <span className="hero-cat">{categoryLabel[hero.cat]}</span> : null}
+              {hero.cat !== "other" ? <span className="hero-cat">{football ? hero.airing?.title : categoryLabel[hero.cat]}</span> : null}
             </div>
-            <h1 className="hero-title">{heading?.title ?? hero.channel.displayName}</h1>
-            {heading?.subtitle ? <p className="hero-sub">{heading.subtitle}</p> : null}
+            {football ? (
+              <h1 className="hero-title" aria-label={heading?.title}>
+                {football.away.name} <br /><span>{football.separator}</span> {football.home.name}
+              </h1>
+            ) : <h1 className="hero-title" dir="auto">{heading?.title.trim() || hero.channel.displayName}</h1>}
+            {!football && sub ? <p className="hero-sub" dir="auto">{sub}</p> : null}
             <div className="hero-line">
               <ChannelBadge channel={hero.channel} />
               {hero.airing ? (
@@ -189,7 +206,7 @@ export function Home() {
               {(() => {
                 const n = nextAfter(index, hero.channel.id, hero.airing ? Date.parse(hero.airing.end) : now);
                 return n ? (
-                  <span className="hero-next">{t("home.nextAt", { time: timeLabel(n.start), title: n.title })}</span>
+                  <span className="hero-next" dir="auto">{t("home.nextAt", { time: timeLabel(n.start), title: n.title })}</span>
                 ) : null;
               })()}
             </div>
@@ -231,11 +248,8 @@ export function Home() {
           </div>
         ) : null}
         {onNow.map((l) => (
-          <button key={l.channel.id} type="button" className={`now-card${l.airing?.imageUrl ? " has-art" : ""}`} data-cat={l.cat} onClick={() => player.open(l.channel)}>
-            {l.airing?.imageUrl ? (
-              <img className="nc-art" alt="" loading="lazy" decoding="async" src={`/media/art/airing/${l.airing.id}?w=640`} />
-            ) : null}
-            <LiveFrame id={l.channel.id} className="nc-frame" />
+          <button key={l.channel.id} type="button" className="now-card" data-cat={l.cat} onClick={() => player.open(l.channel)}>
+            <ProgramArt policy={imagePolicy} airing={l.airing} station={l.channel.displayNumber} liveChannel={l.channel.id} />
             <span className="nc-top">
               <span className="nc-num">{l.channel.displayNumber}</span>
               {l.channel.standard === "atsc3" ? <Atsc3Tag /> : null}
@@ -243,7 +257,7 @@ export function Home() {
             </span>
             {l.airing ? (
               <>
-                <span className="nc-title">{l.cat === "sports" ? gameHeading(l.airing).title : l.airing.title}</span>
+                <CardTitle airing={l.airing} fallback={t("home.onTheAir")} />
                 <span className="nc-foot">
                   <Progress value={progress(l.airing, now)} category={l.cat} />
                   <span>{minutesLeft(l.airing, now)}</span>
@@ -262,8 +276,9 @@ export function Home() {
             const liveNow = Date.parse(airing.start) <= now;
             return (
               <button key={airing.id} type="button" className="sport-card" onClick={() => (liveNow ? player.open(channel) : navigate("/sports"))}>
+                <ProgramArt policy={imagePolicy} airing={airing} station={channel.displayNumber} />
                 <span className="sc-when">{liveNow ? <LiveDot /> : `${dayLabel(airing.start, now)} · ${timeLabel(airing.start)}`}</span>
-                <span className="sc-title">{gameHeading(airing).title}</span>
+                <span className="sc-title" dir="auto">{homeHeading(airing).title}</span>
                 <ChannelBadge channel={channel} size="sm" />
               </button>
             );
@@ -294,13 +309,14 @@ export function Home() {
           }
         >
           {sports.map(({ channel, airing }) => {
-            const game = gameHeading(airing);
+            const game = homeHeading(airing);
             const liveNow = Date.parse(airing.start) <= now;
             return (
               <button key={airing.id} type="button" className="sport-card" onClick={() => (liveNow ? player.open(channel) : navigate("/sports"))}>
+                <ProgramArt policy={imagePolicy} airing={airing} station={channel.displayNumber} />
                 <span className="sc-when">{liveNow ? <LiveDot /> : `${dayLabel(airing.start, now)} · ${timeLabel(airing.start)}`}</span>
-                <span className="sc-title">{game.title}</span>
-                {game.subtitle && !bareDate(game.subtitle) ? <span className="sc-sub">{game.subtitle}</span> : null}
+                <span className="sc-title" dir="auto">{game.title}</span>
+                {game.subtitle && !bareDate(game.subtitle) ? <span className="sc-sub" dir="auto">{game.subtitle}</span> : null}
                 <ChannelBadge channel={channel} size="sm" />
               </button>
             );
@@ -314,7 +330,7 @@ export function Home() {
             const layout = set.layout && isLayout(set.layout) ? set.layout : layoutForCount(set.channels.length);
             return (
               <button key={set.channels.join(",")} type="button" className="now-card" onClick={() => navigate(multiviewPath(set.channels, layout, set.channels[0]))}>
-                <span className="nc-title">{set.name}</span>
+                <span className="nc-title" dir="auto">{set.name}</span>
                 <span className="nc-foot dim">{layoutLabel(layout)}</span>
               </button>
             );
@@ -333,13 +349,14 @@ export function Home() {
       {tonight.length > 0 ? (
         <Shelf title={t("home.tonight")}>
           {tonight.map(({ channel, airing }) => (
-            <button key={airing.id} type="button" className="now-card tonight" data-cat={categoryOf(airing)} onClick={() => navigate("/guide")}>
+            <button key={airing.id} type="button" className="now-card tonight" data-cat={homeCategory(airing)} onClick={() => navigate("/guide")}>
+              <ProgramArt policy={imagePolicy} airing={airing} station={channel.displayNumber} />
               <span className="nc-top">
                 <span className="nc-num">{channel.displayNumber}</span>
                 <span className="nc-name">{timeLabel(airing.start)}</span>
               </span>
-              <span className="nc-title">{airing.title}</span>
-              <span className="nc-foot dim">{categoryLabel[categoryOf(airing)]}</span>
+              <CardTitle airing={airing} fallback={channel.displayName} />
+              <span className="nc-foot dim">{categoryLabel[homeCategory(airing)]}</span>
             </button>
           ))}
         </Shelf>

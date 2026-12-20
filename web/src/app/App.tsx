@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Guide } from "../features/guide/Guide";
-import { Home } from "../features/home/Home";
 import { sectionPath } from "../features/settings/sections";
 import { gateApp } from "../lib/compat";
 import { events } from "../lib/events";
@@ -20,6 +19,7 @@ const shell = bind(shellMessages);
 
 // Admins only, and only when the server clock looks wrong.
 const ZoneBanner = lazy(() => import("./ZoneBanner"));
+const Home = lazy(() => import("../features/home/Home").then((m) => ({ default: m.Home })));
 const Sports = lazy(() => import("../features/sports/Sports").then((m) => ({ default: m.Sports })));
 const RecordingsPage = lazy(() => import("../features/pages").then((m) => ({ default: m.RecordingsPage })));
 const SchedulePage = lazy(() => import("../features/pages").then((m) => ({ default: m.SchedulePage })));
@@ -255,7 +255,7 @@ function Shell() {
         ) : null}
         {!booting ? (
           <PageBoundary path={path} online={online}>
-            <Suspense fallback={null}>
+            <Suspense fallback={path === "/" ? <div className="skel hero-skel" aria-busy="true" /> : null}>
               {path === "/play" ? <PlayClaim /> : null}
               {page}
             </Suspense>

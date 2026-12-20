@@ -1,0 +1,89 @@
+.football-scene {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 46% 25%, color-mix(in srgb, var(--away) 68%, transparent), transparent 41%),
+    radial-gradient(ellipse at 98% 25%, color-mix(in srgb, var(--home) 85%, transparent), transparent 46%),
+    radial-gradient(ellipse at 64% 0%, slategray, black 77%);
+}
+
+.football-scene::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.29;
+  background:
+    repeating-linear-gradient(114deg, transparent 0 6%, rgb(255 255 255 / 14%) 6% 6.25%, transparent 6.25% 10%),
+    radial-gradient(rgb(255 255 255 / 42%) 14%, transparent 20%) 0 0 / 5px 5px;
+  mask-image: linear-gradient(145deg, black, transparent 65%);
+}
+
+.football-scene svg {
+  position: absolute;
+  width: 96%;
+  height: 94%;
+  inset: 3% 2%;
+  filter: drop-shadow(0 var(--space-3) var(--space-2) rgb(0 0 0 / 45%));
+}
+
+@media (min-width: 801px) {
+  .hero .football-scene svg {
+    width: 59%;
+    left: 40%;
+    top: 2%;
+  }
+}
+
+.hero > .football-scene {
+  position: absolute;
+  inset: 0;
+}
+
+.home .hero:has(.football-scene) .hero-glow {
+  animation: none;
+  background:
+    linear-gradient(90deg, var(--color-canvas), color-mix(in srgb, var(--color-canvas) 76%, transparent) 30%, transparent 57%),
+    linear-gradient(0deg, var(--color-canvas), transparent 55%);
+}
+
+.home .hero:has(.football-scene) .hero-body {
+  max-width: min(56%, 42rem);
+  width: 100%;
+}
+
+.home .hero:has(.football-scene) .hero-title {
+  font-size: clamp(2.1rem, 5.5vw, 5.75rem);
+  font-weight: 770;
+  letter-spacing: -0.057em;
+}
+
+.hero-title > span {
+  font-weight: 380;
+}
+
+@media (max-width: 800px) {
+  .home .hero:has(.football-scene) {
+    padding: clamp(180px, 54vw, 330px) var(--space-5) var(--space-6);
+  }
+
+  .hero > .football-scene {
+    height: clamp(220px, 68vw, 390px);
+    mask-image: linear-gradient(180deg, black 64%, transparent 100%);
+  }
+
+  .home .hero:has(.football-scene) .hero-glow {
+    background: linear-gradient(180deg, transparent 25%, var(--color-canvas) 45%);
+  }
+
+  .home .hero:has(.football-scene) .hero-body {
+    max-width: none;
+    gap: var(--space-3);
+  }
+
+  .home .hero:has(.football-scene) .hero-title {
+    font-size: clamp(1.9rem, 11vw, 3.5rem);
+  }
+}
