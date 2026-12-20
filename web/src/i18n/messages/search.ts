@@ -1,6 +1,13 @@
 import type { Message } from "../runtime.ts";
 
 export const searchMessages = {
+  "search.browse": "Browse the next hour",
+  "search.all": "All",
+  "search.shortShows": "30 min or less",
+  "search.now": "On now",
+  "search.soon": "Starting soon",
+  "search.less": "Show less",
+  "search.allCount": "See all {count}",
   "search.short": "Type one more letter or enter a channel number.",
   "search.retry": "Try again",
   "search.title": "Search",

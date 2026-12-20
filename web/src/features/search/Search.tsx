@@ -16,6 +16,7 @@ import type { Recording, SearchAiring, SearchChannel } from "../../types";
 import { PlayIcon, RecordIcon, SearchIcon } from "../../ui/icons";
 import { Atsc3Tag, Empty } from "../../ui/primitives";
 import { ProgramSheet } from "../guide/ProgramSheet";
+import { Discover } from "./Discover";
 import "./search.css";
 
 const t = bind(searchMessages);
@@ -94,7 +95,7 @@ export function SearchPage() {
   }, [initial]);
 
   const [attempt, setAttempt] = useState(0);
-  const active = q.length >= 2 || /^[0-9]$/.test(q);
+  const active = draft.trim() === q && (q.length >= 2 || /^[0-9]$/.test(q));
   const listed = searchRows<SearchAiring, Recording>(
     active && q === resultQuery ? { status: "done", airings, recordings } : { status: "pending" },
   );
@@ -270,7 +271,8 @@ export function SearchPage() {
           </Empty>
         </div>
       ) : null}
-      {!active ? <p className="hint search-hint">{q ? t("search.short") : t("search.startHint")}</p> : null}
+      {!active && draft.trim() === q ? <p className="hint search-hint">{q ? t("search.short") : t("search.startHint")}</p> : null}
+      {!draft.trim() && !q ? <Discover open={setOpen} /> : null}
       {shownChannels.length > 0 ? (
         <section>
           <h2 className="section-title">{t("search.channels")}</h2>
