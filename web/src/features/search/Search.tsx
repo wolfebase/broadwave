@@ -9,9 +9,11 @@ import { focusRing } from "../../app/remote";
 import { navigate, useRoute } from "../../app/router";
 import { actionName } from "../../lib/actionName";
 import { cappedCss } from "../../lib/art";
-import { categoryOf, dayLabel, minutesLeft, searchRows, spanLabel, timeLabel } from "../../lib/guide";
+import { dayLabel, minutesLeft, searchRows, spanLabel, timeLabel } from "../../lib/guide";
 import { noteTone, searchFieldValue } from "./field";
-import { groupByShow, seriesChannelId, type ShowGroup } from "./groups";
+import { homeCategory } from "../home/programIdentity";
+import { matchup } from "../sports/listing";
+import { groupByShow, searchLabel, seriesChannelId, type ShowGroup } from "./groups";
 import type { Recording, SearchAiring, SearchChannel } from "../../types";
 import { PlayIcon, RecordIcon, SearchIcon } from "../../ui/icons";
 import { Atsc3Tag, Empty } from "../../ui/primitives";
@@ -122,14 +124,20 @@ export function SearchPage() {
       : false;
     const nowChannel = g.onNow ? channelOf(g.onNow.channelId) : undefined;
     const atsc3 = leadChannel?.standard === "atsc3";
-    // A game is not a series. Its pass records every airing, as the guide says.
-    const everyLabel = categoryOf(lead) === "sports" ? t("search.recordEvery") : t("search.recordSeries");
+    const label = searchLabel(lead);
+    // The pass uses the station title. A pass for "NFL Football" is broader
+    // than the single matchup shown on this row.
+    const sport = homeCategory(lead) === "sports";
+    const broad = sport && !!(lead.gameId || lead.subtitle?.trim()) && !matchup({ title: g.title });
+    const everyLabel = broad ? t("search.recordEveryTitle", { title: g.title }) : sport ? t("search.recordEvery") : t("search.recordSeries");
+    const seriesName = broad && !series ? everyLabel : actionName(series ? t("search.seriesSet") : everyLabel, g.title);
     return (
       <li key={g.key} className="sg">
         <button type="button" className="search-main" disabled={!leadChannel} onClick={() => setOpen(lead)}>
-          {g.art?.imageUrl ? <SearchArt src={`/media/art/airing/${g.art.id}?w=160`} width={g.art.imageWidth} height={g.art.imageHeight} boxW={84} boxH={56} /> : null}
+          {g.art?.imageUrl ? <SearchArt key={g.art.id} src={`/media/art/airing/${g.art.id}?w=160`} width={g.art.imageWidth} height={g.art.imageHeight} boxW={84} boxH={56} /> : null}
           <span className="search-copy">
-            <strong>{g.title}</strong>
+            <strong dir="auto">{label.title}</strong>
+            {label.detail ? <span className="search-detail" dir="auto">{label.detail}</span> : null}
             <span className="search-meta">
               {atsc3 ? <Atsc3Tag /> : null}
               <span>
@@ -143,21 +151,21 @@ export function SearchPage() {
         </button>
         <div className="sg-actions">
           {g.onNow && nowChannel ? (
-            <button type="button" className="btn primary" aria-label={actionName(t("search.watchNow"), g.title)} onClick={() => player.open(nowChannel)}>
+            <button type="button" className="btn primary" aria-label={actionName(t("search.watchNow"), label.subject)} onClick={() => player.open(nowChannel)}>
               <PlayIcon /> {t("search.watchNow")}
             </button>
           ) : null}
           {leadChannel ? (
-            <button type="button" className="btn" disabled={series} aria-label={actionName(series ? t("search.seriesSet") : everyLabel, g.title)} onClick={() => void recordSeries(g.title, seriesChannelId(g, leadChannel.id))}>
+            <button type="button" className="btn" disabled={series} aria-label={seriesName} onClick={() => void recordSeries(g.title, seriesChannelId(g, leadChannel.id))}>
               {series ? t("search.seriesSet") : everyLabel}
             </button>
           ) : null}
           {!series && next && nextChannel ? (
-            <button type="button" className="btn" disabled={onceSet} aria-label={actionName(onceSet ? t("search.onceSet") : t("search.recordOnce"), `${g.title}, ${dayLabel(next.start, now)} ${timeLabel(next.start)}`)} onClick={() => void recordOnce(next, nextChannel)}>
+            <button type="button" className="btn" disabled={onceSet} aria-label={actionName(onceSet ? t("search.onceSet") : t("search.recordOnce"), `${searchLabel(next).subject}, ${dayLabel(next.start, now)} ${timeLabel(next.start)}`)} onClick={() => void recordOnce(next, nextChannel)}>
               <RecordIcon className="tally" /> {onceSet ? t("search.onceSet") : t("search.recordOnce")}
             </button>
           ) : !series && !next && g.onNow && nowChannel ? (
-            <button type="button" className="btn" aria-label={actionName(t("search.recordNow"), g.title)} onClick={() => void record(nowChannel, g.title)}>
+            <button type="button" className="btn" aria-label={actionName(t("search.recordNow"), label.subject)} onClick={() => void record(nowChannel, g.title)}>
               <RecordIcon className="tally" /> {t("search.recordNow")}
             </button>
           ) : null}
@@ -166,13 +174,18 @@ export function SearchPage() {
           <details className="sg-all">
             <summary>{t("search.allAirings")}</summary>
             <ul>
-              {g.airings.map((a) => (
-                <li key={a.id}>
-                  <button type="button" className="text-btn" disabled={!channelOf(a.channelId)} onClick={() => setOpen(a)}>
-                    {dayLabel(a.start, now)} · {spanLabel(a)} · {where(a)}
-                  </button>
-                </li>
-              ))}
+              {g.airings.map((a) => {
+                const item = searchLabel(a);
+                const detail = item.title === label.title ? item.detail : item.subject;
+                return (
+                  <li key={a.id}>
+                    <button type="button" className="text-btn" disabled={!channelOf(a.channelId)} onClick={() => setOpen(a)}>
+                      {detail ? <strong dir="auto">{detail}</strong> : null}
+                      <span>{dayLabel(a.start, now)} · {spanLabel(a)} · {where(a)}</span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </details>
         ) : null}
@@ -316,17 +329,20 @@ export function SearchPage() {
         <section>
           <h2 className="section-title">{t("search.recordings")}</h2>
           <ul className="search-list">
-            {listed.recordings.map((rec) => (
-              <li key={rec.id}>
-                <button type="button" className="search-rec" onClick={() => navigate(`/play?recording=${rec.id}`)}>
-                  <SearchArt src={`/media/poster/${rec.id}`} boxW={84} boxH={48} fallback={`/media/art/channel/${rec.channelId}?w=320`} />
-                  <span>
-                    <strong>{rec.title}</strong>
-                    <span>{rec.guideNumber}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
+            {listed.recordings.map((rec) => {
+              const label = searchLabel(rec);
+              return (
+                <li key={rec.id}>
+                  <button type="button" className="search-rec" onClick={() => navigate(`/play?recording=${rec.id}`)}>
+                    <SearchArt src={`/media/poster/${rec.id}`} boxW={84} boxH={48} fallback={`/media/art/channel/${rec.channelId}?w=320`} />
+                    <span className="search-copy">
+                      <strong dir="auto">{label.title}</strong>
+                      <span dir="auto">{[label.detail, rec.guideNumber].filter(Boolean).join(" · ")}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </section>
       ) : null}

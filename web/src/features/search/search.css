@@ -74,6 +74,13 @@
 
 .search-copy {
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.search-list .search-detail {
+  margin-block: var(--space-1);
+  color: var(--color-text);
+  text-align: start;
 }
 
 .search-list .search-meta {
@@ -154,7 +161,7 @@ button.search-main {
 
 .search-groups > li.sg {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) fit-content(58%);
   align-items: center;
   gap: 10px 16px;
   padding: 12px 14px;
@@ -168,6 +175,14 @@ button.search-main {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+}
+
+.sg-actions .btn {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  justify-content: center;
+  padding-block: var(--space-2);
 }
 
 .search-groups .search-more {
@@ -194,8 +209,13 @@ button.search-main {
 }
 
 .sg-all .text-btn {
-  min-height: 40px;
+  min-height: 44px;
   text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.sg-all .text-btn strong {
+  color: var(--color-text);
 }
 
 .search-hint {

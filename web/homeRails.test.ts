@@ -83,3 +83,11 @@ test("only a sports event gets paired names, in the station's own language", () 
     assert.equal(homeHeading(other).title, other.title);
   }
 });
+
+test("simultaneous games without provider IDs keep their matchup names in the shelf key", () => {
+  const game = { title: "Cricket", category: "Sport, Cricket", subtitle: "Kōwhai vs. Saffron", start: "2026-10-16T17:00:00Z" };
+  assert.equal(gameKey(game), gameKey({ ...game, subtitle: " KŌWHAI VS. SAFFRON ", start: "2026-10-16T17:00:00.000Z" }));
+  assert.notEqual(gameKey(game), gameKey({ ...game, subtitle: "Blue vs. Red" }));
+  assert.notEqual(gameKey(game), gameKey({ ...game, start: "2026-10-17T17:00:00Z" }));
+  assert.equal(gameKey({ ...game, subtitle: undefined }), gameKey({ ...game, subtitle: "2026-10-16" }));
+});

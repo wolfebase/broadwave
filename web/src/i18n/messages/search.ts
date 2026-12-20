@@ -36,4 +36,5 @@ export const searchMessages = {
   "search.onceSet": "Will record",
   "search.recordNow": "Record",
   "search.allAirings": "Every airing",
+  "search.recordEveryTitle": "Record every airing of “{title}”",
 } as const satisfies Record<string, Message>;

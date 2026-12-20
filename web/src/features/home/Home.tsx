@@ -10,6 +10,7 @@ import { channelName } from "../../lib/channelName";
 import { airingAt, categoryLabel, dayLabel, minutesLeft, nextAfter, progress, timeLabel, type Category } from "../../lib/guide";
 import type { Airing, Channel, TeamFollow } from "../../types";
 import { PlayIcon, RecordIcon } from "../../ui/icons";
+import { ProgramSheet } from "../guide/ProgramSheet";
 import { continueWatching } from "../library/resume";
 import { isLayout, layoutForCount, layoutLabel, multiviewPath, savedSets } from "../multiview/storage";
 import { Atsc3Tag, ChannelBadge, Empty, LiveDot, Progress } from "../../ui/primitives";
@@ -53,6 +54,7 @@ function mentions(text: string, name: string) {
 export function Home() {
   const { channels, index, now, recordings, ready, channelsReady, settled, record, stopRecord, devices, admin, refresh, settings } = useData();
   const player = usePlayer();
+  const [selected, setSelected] = useState<{ channel: Channel; airing: Airing } | null>(null);
   // Saved listings can paint before this visit's settings. A watcher-only
   // device cannot read the household preference. Use local art until safe.
   const imagePolicy = !channelsReady ? "wait" : !admin || settings.hideScores === "1" ? "safe" : "all";
@@ -138,6 +140,26 @@ export function Home() {
   const recordingNow = recordings.filter((r) => r.status === "recording");
   const resume = continueWatching(recordings);
   const recent = recordings.filter((r) => r.status !== "recording" && !r.missing && !resume.includes(r)).slice(0, 12);
+
+  function gameCard({ channel, airing }: { channel: Channel; airing: Airing }) {
+    const liveNow = Date.parse(airing.start) <= now;
+    const game = homeHeading(airing);
+    return (
+      <button
+        key={airing.id}
+        type="button"
+        className="sport-card"
+        aria-haspopup={liveNow ? undefined : "dialog"}
+        onClick={() => liveNow ? player.open(channel) : setSelected({ channel, airing })}
+      >
+        <ProgramArt policy={imagePolicy} airing={airing} station={channel.displayNumber} />
+        <span className="sc-when">{liveNow ? <LiveDot /> : `${dayLabel(airing.start, now)} · ${timeLabel(airing.start)}`}</span>
+        <span className="sc-title" dir="auto">{game.title}</span>
+        {game.subtitle && !bareDate(game.subtitle) ? <span className="sc-sub" dir="auto">{game.subtitle}</span> : null}
+        <ChannelBadge channel={channel} size="sm" />
+      </button>
+    );
+  }
 
   if (!settled && channels.length === 0) {
     return (
@@ -272,17 +294,7 @@ export function Home() {
 
       {yours.length > 0 ? (
         <Shelf title={t("home.yourTeams")} action={<button className="text-btn" onClick={() => navigate("/sports")}>{t("home.sports")}</button>}>
-          {yours.map(({ channel, airing }) => {
-            const liveNow = Date.parse(airing.start) <= now;
-            return (
-              <button key={airing.id} type="button" className="sport-card" onClick={() => (liveNow ? player.open(channel) : navigate("/sports"))}>
-                <ProgramArt policy={imagePolicy} airing={airing} station={channel.displayNumber} />
-                <span className="sc-when">{liveNow ? <LiveDot /> : `${dayLabel(airing.start, now)} · ${timeLabel(airing.start)}`}</span>
-                <span className="sc-title" dir="auto">{homeHeading(airing).title}</span>
-                <ChannelBadge channel={channel} size="sm" />
-              </button>
-            );
-          })}
+          {yours.map(gameCard)}
         </Shelf>
       ) : null}
 
@@ -308,19 +320,7 @@ export function Home() {
             </>
           }
         >
-          {sports.map(({ channel, airing }) => {
-            const game = homeHeading(airing);
-            const liveNow = Date.parse(airing.start) <= now;
-            return (
-              <button key={airing.id} type="button" className="sport-card" onClick={() => (liveNow ? player.open(channel) : navigate("/sports"))}>
-                <ProgramArt policy={imagePolicy} airing={airing} station={channel.displayNumber} />
-                <span className="sc-when">{liveNow ? <LiveDot /> : `${dayLabel(airing.start, now)} · ${timeLabel(airing.start)}`}</span>
-                <span className="sc-title" dir="auto">{game.title}</span>
-                {game.subtitle && !bareDate(game.subtitle) ? <span className="sc-sub" dir="auto">{game.subtitle}</span> : null}
-                <ChannelBadge channel={channel} size="sm" />
-              </button>
-            );
-          })}
+          {sports.map(gameCard)}
         </Shelf>
       ) : null}
 
@@ -349,7 +349,7 @@ export function Home() {
       {tonight.length > 0 ? (
         <Shelf title={t("home.tonight")}>
           {tonight.map(({ channel, airing }) => (
-            <button key={airing.id} type="button" className="now-card tonight" data-cat={homeCategory(airing)} onClick={() => navigate("/guide")}>
+            <button key={airing.id} type="button" className="now-card tonight" data-cat={homeCategory(airing)} aria-haspopup="dialog" onClick={() => setSelected({ channel, airing })}>
               <ProgramArt policy={imagePolicy} airing={airing} station={channel.displayNumber} />
               <span className="nc-top">
                 <span className="nc-num">{channel.displayNumber}</span>
@@ -368,6 +368,16 @@ export function Home() {
             <RecordingCard key={r.id} rec={r} />
           ))}
         </Shelf>
+      ) : null}
+      {selected ? (
+        <ProgramSheet
+          {...selected}
+          onClose={() => setSelected(null)}
+          onWatch={(channel) => {
+            setSelected(null);
+            player.open(channel);
+          }}
+        />
       ) : null}
     </div>
   );
