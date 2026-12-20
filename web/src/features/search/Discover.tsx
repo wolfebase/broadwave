@@ -7,9 +7,7 @@ import { categoryLabel, dayLabel, minutesLeft, progress, timeLabel } from "../..
 import type { Airing } from "../../types";
 import { Progress } from "../../ui/primitives";
 import { ProgramArt } from "../home/ProgramArt";
-import { homeHeading } from "../home/programIdentity";
-import { episodeTag } from "../library/model";
-import { bareDate } from "../sports/listing";
+import { searchLabel } from "./groups";
 import { discover, matchesPick, type PickFilter, type Selection } from "./discovery";
 import "./discover.css";
 
@@ -60,9 +58,7 @@ function PickRow({ picks, live, open }: Open & { picks: Selection[]; live: boole
       </div>
       <div className="discover-grid">
         {(expanded ? picks : picks.slice(0, 4)).map(({ channel, airing, category }) => {
-          const heading = homeHeading(airing);
-          const subtitle = !bareDate(heading.subtitle) && heading.title !== heading.subtitle ? heading.subtitle : "";
-          const tag = episodeTag(airing);
+          const { title, detail } = searchLabel(airing);
           const station = [channel.displayNumber, channel.displayName].filter(Boolean).join(" ");
           const when = live ? minutesLeft(airing, now) : timeLabel(airing.start);
           return (
@@ -70,14 +66,14 @@ function PickRow({ picks, live, open }: Open & { picks: Selection[]; live: boole
               <span className="discover-poster">
                 <ProgramArt airing={airing} station={station} policy={policy} />
                 <span className="discover-time">
-                  {live ? <span className="discover-dot" /> : <span className="sr-only">{dayLabel(airing.start, now)} </span>}
+                  {live ? <span className="discover-dot" /> : new Date(airing.start).toDateString() !== new Date(now).toDateString() && dayLabel(airing.start, now)}
                   {when}
                 </span>
                 {live && <Progress value={progress(airing, now)} category={category} />}
               </span>
               <span className="discover-station" dir="auto">{station}</span>
-              <strong dir="auto">{heading.title}</strong>
-              {(tag || subtitle) && <span className="discover-sub" dir="auto">{[tag, tag === subtitle ? "" : subtitle].filter(Boolean).join(" · ")}</span>}
+              <strong dir="auto">{title}</strong>
+              {detail && <span className="discover-sub" dir="auto">{detail}</span>}
             </button>
           );
         })}

@@ -64,6 +64,14 @@ test("Enter on a later show asks before Record and Record series", async ({ page
   await page.keyboard.up("Enter");
   await page.screenshot({ path: test.info().outputPath("sheet-asks.png") });
 
+  // A slow schedule refresh must not swallow a different action on this sheet.
+  let release!: () => void;
+  const refresh = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/v1/schedule", async (route) => {
+    await refresh;
+    await route.continue();
+  });
+
   // A deliberate second press records just that airing.
   await page.keyboard.press("Enter");
   await expect.poll(async () => (await passes(page)).map((p) => p.kind)).toEqual(["once"]);
@@ -79,7 +87,11 @@ test("Enter on a later show asks before Record and Record series", async ({ page
   await series.focus();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
-  await expect.poll(async () => (await passes(page)).filter((p) => p.kind !== "once").length).toBe(1);
+  try {
+    await expect.poll(async () => (await passes(page)).filter((p) => p.kind !== "once").length, { timeout: 5000 }).toBe(1);
+  } finally {
+    release();
+  }
   await page.screenshot({ path: test.info().outputPath("sheet-series.png") });
 
   for (const pass of await passes(page)) await page.request.delete(`/api/v1/passes/${pass.id}`);

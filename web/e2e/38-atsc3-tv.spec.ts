@@ -168,7 +168,9 @@ test("a remote sees the 3.0 tag, the 3.0/1.0 choice, and the encrypted line", as
   await page.keyboard.press("Enter");
   const found = page.locator("button.search-main").filter({ hasText: "Sealed Signal" });
   await expect(found).toBeVisible();
-  await until(page, "ArrowDown", async () => page.evaluate(() => (document.activeElement?.textContent || "").includes("Sealed Signal")), 6);
+  // A recording from the other station has exactly the same name.
+  await press(page, "ArrowDown");
+  await expect(found).toBeFocused();
   await expect(found.locator(".tag")).toHaveText("3.0");
   await expect(found).toContainText("115.1");
   await contained(found.locator(".tag"), found);

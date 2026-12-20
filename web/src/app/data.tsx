@@ -86,12 +86,12 @@ type Data = {
   /** True when the server asked this browser to pair. */
   needsPair: boolean;
   notePaired: () => void;
-  record: (channel: Channel, title: string) => Promise<void>;
-  stopRecord: (id: number) => Promise<void>;
+  record: (channel: Channel, title: string, report?: (message: string) => void) => Promise<void>;
+  stopRecord: (id: number, report?: (message: string) => void) => Promise<void>;
   /** A series pass on this channel, or on any channel when channelId is 0. */
-  recordSeries: (title: string, channelId: number) => Promise<void>;
-  recordOnce: (airing: Airing, channel: Channel) => Promise<void>;
-  removePass: (id: number) => Promise<void>;
+  recordSeries: (title: string, channelId: number, report?: (message: string) => void) => Promise<void>;
+  recordOnce: (airing: Airing, channel: Channel, report?: (message: string) => void) => Promise<void>;
+  removePass: (id: number, report?: (message: string) => void) => Promise<void>;
   rediscover: (ip?: string) => Promise<void>;
   forgetDevice: (deviceId: string) => Promise<void>;
   setError: (message: string) => void;
@@ -474,6 +474,27 @@ export function DataProvider({ children }: { children: ReactNode }) {
     };
   }, [refresh]);
 
+  const recordingChange = useCallback(async (
+    write: () => Promise<unknown>,
+    list: "recordings" | "passes",
+    fallback: Parameters<typeof actionError>[1],
+    report: (message: string) => void = setError,
+  ) => {
+    try {
+      await write();
+      setError("");
+    } catch (err) {
+      report(actionError(err, fallback));
+      return;
+    }
+    // A successful write followed by a failed read must not invite another write.
+    try {
+      await refresh([list]);
+    } catch {
+      report(shell("shell.recordRefreshFailed"));
+    }
+  }, [refresh]);
+
   const value = useMemo<Data>(
     () => ({
       ready,
@@ -547,41 +568,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
           }
         }
       },
-      record: async (channel, title) => {
-        try {
-          await startRecording(channel.id, 0, title);
-          setError("");
-        } catch (err) {
-          setError(actionError(err, "shell.recordFailed"));
-        }
-        await refresh(["recordings"]);
-      },
-      stopRecord: async (id) => {
-        await stopRecording(id);
-        await refresh(["recordings"]);
-      },
-      recordSeries: async (title, channelId) => {
-        await addPass(title, channelId);
-        await refresh(["passes"]);
-      },
-      recordOnce: async (airing, channel) => {
-        try {
-          await addPass(airing.title, channel.id, airing.start);
-          setError("");
-        } catch (err) {
-          setError(actionError(err, "shell.airingNotScheduled"));
-        }
-        await refresh(["passes"]);
-      },
-      removePass: async (id) => {
-        try {
-          await deletePass(id);
-          setError("");
-        } catch (err) {
-          setError(actionError(err, "shell.passNotRemoved"));
-        }
-        await refresh(["passes"]);
-      },
+      record: (channel, title, report) =>
+        recordingChange(() => startRecording(channel.id, 0, title), "recordings", "shell.recordFailed", report),
+      stopRecord: (id, report) =>
+        recordingChange(() => stopRecording(id), "recordings", "shell.stopFailed", report),
+      recordSeries: (title, channelId, report) =>
+        recordingChange(() => addPass(title, channelId), "passes", "shell.seriesFailed", report),
+      recordOnce: (airing, channel, report) =>
+        recordingChange(() => addPass(airing.title, channel.id, airing.start), "passes", "shell.airingNotScheduled", report),
+      removePass: (id, report) =>
+        recordingChange(() => deletePass(id), "passes", "shell.passNotRemoved", report),
       notices,
       dismissNotice,
       update,
@@ -611,7 +607,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         await refresh(["channels", "passes"]);
       },
     }),
-    [ready, channelsReady, settled, booting, error, now, channels, allChannels, devices, airings, recordings, passes, planned, virtuals, settings, needsPair, storage, refresh, notices, dismissNotice, update, server, admin, freshAt],
+    [recordingChange, ready, channelsReady, settled, booting, error, now, channels, allChannels, devices, airings, recordings, passes, planned, virtuals, settings, needsPair, storage, refresh, notices, dismissNotice, update, server, admin, freshAt],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -6,6 +6,10 @@
   flex-wrap: wrap;
 }
 
+.discover-filters {
+  margin-top: var(--space-4);
+}
+
 .discover-filters .btn {
   border-radius: var(--radius-pill);
   font-size: var(--type-footnote-size);
@@ -125,5 +129,15 @@
   .discover-time {
     top: var(--space-1);
     inset-inline-start: var(--space-1);
+  }
+}
+
+@media (max-width: 360px) {
+  .discover-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .discover-poster {
+    aspect-ratio: 16/9;
   }
 }

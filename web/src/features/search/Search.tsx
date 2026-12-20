@@ -7,6 +7,9 @@ import { useLayout } from "../../app/layout";
 import { usePlayer } from "../../app/player";
 import { focusRing } from "../../app/remote";
 import { navigate, useRoute } from "../../app/router";
+import { airingRules } from "../../lib/airingRules";
+import { recordingOn } from "../../lib/recordingOn";
+import { canonicalKey } from "../../lib/tvKey";
 import { actionName } from "../../lib/actionName";
 import { cappedCss } from "../../lib/art";
 import { dayLabel, minutesLeft, searchRows, spanLabel, timeLabel } from "../../lib/guide";
@@ -65,7 +68,7 @@ function SearchArt({
 
 export function SearchPage() {
   const { params } = useRoute();
-  const { now, allChannels, passes, planned, recordSeries, recordOnce, record } = useData();
+  const { now, allChannels, passes, planned, recordings: currentRecordings, recordSeries, recordOnce, record } = useData();
   const player = usePlayer();
   const [open, setOpen] = useState<SearchAiring | null>(null);
   const openChannel = open ? allChannels.find((channel) => channel.id === open.channelId) : undefined;
@@ -115,13 +118,12 @@ export function SearchPage() {
   function showRow(g: ShowGroup<SearchAiring>) {
     const lead = g.onNow ?? g.next ?? g.airings[0];
     const leadChannel = channelOf(lead.channelId);
-    const series = passes.some((p) => p.kind !== "once" && p.title.toLowerCase() === g.title.toLowerCase());
+    const series = !!airingRules(lead, passes, planned).series;
     const next = g.next;
     const nextChannel = next ? channelOf(next.channelId) : undefined;
-    const onceSet = next
-      ? passes.some((p) => p.kind === "once" && p.channelId === next.channelId && p.airingStart && Date.parse(p.airingStart) === Date.parse(next.start)) ||
-        planned.some((p) => !p.skipped && p.airing.channelId === next.channelId && Date.parse(p.airing.start) === Date.parse(next.start))
-      : false;
+    const rules = next ? airingRules(next, passes, planned) : undefined;
+    const onceSet = !!rules?.scheduled;
+    const check = rules?.conflict || rules?.waiting || (rules?.once && !onceSet);
     const nowChannel = g.onNow ? channelOf(g.onNow.channelId) : undefined;
     const atsc3 = leadChannel?.standard === "atsc3";
     const label = searchLabel(lead);
@@ -160,11 +162,16 @@ export function SearchPage() {
               {series ? t("search.seriesSet") : everyLabel}
             </button>
           ) : null}
-          {!series && next && nextChannel ? (
+          {check && next ? (
+            <button type="button" className="btn" onClick={() => setOpen(next)}>
+              {rules?.conflict ? t("search.conflict") : t("search.check")}
+            </button>
+          ) : next && nextChannel && (!series || !onceSet) ? (
             <button type="button" className="btn" disabled={onceSet} aria-label={actionName(onceSet ? t("search.onceSet") : t("search.recordOnce"), `${searchLabel(next).subject}, ${dayLabel(next.start, now)} ${timeLabel(next.start)}`)} onClick={() => void recordOnce(next, nextChannel)}>
               <RecordIcon className="tally" /> {onceSet ? t("search.onceSet") : t("search.recordOnce")}
             </button>
-          ) : !series && !next && g.onNow && nowChannel ? (
+          ) : null}
+          {g.onNow && nowChannel && !recordingOn(currentRecordings, nowChannel.id, g.onNow) ? (
             <button type="button" className="btn" aria-label={actionName(t("search.recordNow"), label.subject)} onClick={() => void record(nowChannel, g.title)}>
               <RecordIcon className="tally" /> {t("search.recordNow")}
             </button>
@@ -260,6 +267,16 @@ export function SearchPage() {
           placeholder={t("search.placeholder")}
           aria-label={t("search.label")}
           onChange={(event) => type(event.target.value)}
+          onKeyDown={(event) => {
+            if (layout !== "tv" || event.metaKey || event.ctrlKey || event.altKey || event.nativeEvent.isComposing || canonicalKey(event) !== "ArrowDown") return;
+            // A wide result row can center farther away than a recording below it.
+            const first = event.currentTarget.closest(".search-page")?.querySelector<HTMLButtonElement>(
+              ".search-list button:not(:disabled), .discover-filters [aria-pressed=true]",
+            );
+            if (!first) return;
+            event.preventDefault();
+            focusRing(first);
+          }}
         />
       </form>
       {active && q === resultQuery && note && note !== t("search.nothing") ? (

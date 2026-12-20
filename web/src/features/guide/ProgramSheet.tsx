@@ -8,6 +8,7 @@ import { usePlayer } from "../../app/player";
 import { useDialogFocus } from "../../ui/useDialogFocus";
 import { navigate } from "../../app/router";
 import { useLayout } from "../../app/layout";
+import { airingRules } from "../../lib/airingRules";
 import { actionName } from "../../lib/actionName";
 import { firstAiredDate } from "../../lib/format";
 import { categoryLabel, categoryOf, isRecording, liveChannel, minutesLeft, progress, recordingKeys, spanLabel, dayLabel } from "../../lib/guide";
@@ -32,17 +33,17 @@ function useConfirmStep(ask: boolean) {
   const [armed, setArmed] = useState<Step | null>(null);
   const released = useRef(true);
   useEffect(() => {
-    if (!armed) return;
-    released.current = false;
+    if (!ask) return;
     const up = (event: KeyboardEvent) => {
       if (event.key === "Enter" || event.key === " ") released.current = true;
     };
     window.addEventListener("keyup", up, true);
+    return () => window.removeEventListener("keyup", up, true);
+  }, [ask]);
+  useEffect(() => {
+    if (!armed) return;
     const timer = window.setTimeout(() => setArmed(null), 8000);
-    return () => {
-      window.removeEventListener("keyup", up, true);
-      window.clearTimeout(timer);
-    };
+    return () => window.clearTimeout(timer);
   }, [armed]);
   const press = (step: Step, event: MouseEvent, act: () => void) => {
     if (!ask) return act();
@@ -51,6 +52,8 @@ function useConfirmStep(ask: boolean) {
       act();
       return;
     }
+    // A fast remote can release before the next render.
+    released.current = false;
     setArmed(step);
   };
   return { armed, press, disarm: () => setArmed(null) };
@@ -67,17 +70,31 @@ export function ProgramSheet({ channel, airing: listed, onClose, onWatch }: { ch
   const onNow = airing ? Date.parse(airing.start) <= now && Date.parse(airing.end) > now : true;
   const rec = airing ? isRecording(recordingKeys(planned, recordings), airing, now) : null;
   const active = recordingOn(recordings, channel.id, airing);
-  const hasPass = airing ? passes.some((p) => p.kind !== "once" && p.title.toLowerCase() === airing.title.toLowerCase()) : false;
-  const once = airing
-    ? passes.find((p) => p.kind === "once" && p.channelId === channel.id && p.airingStart && Date.parse(p.airingStart) === Date.parse(airing.start))
-    : undefined;
+  const rules = airing ? airingRules(airing, passes, planned) : undefined;
+  const hasPass = !!rules?.series;
+  const once = rules?.once;
+  const [message, setMessage] = useState("");
+  const [saving, setSaving] = useState(false);
+  const pending = useRef(new Set<Step>());
+  async function save(step: Step, write: () => Promise<void>) {
+    if (pending.current.has(step)) return;
+    pending.current.add(step);
+    setSaving(true);
+    setMessage("");
+    try {
+      await write();
+    } finally {
+      pending.current.delete(step);
+      setSaving(pending.current.size > 0);
+    }
+  }
   const upcoming = airing ? Date.parse(airing.start) > now : false;
   const subject = airing?.title ?? channel.displayName;
   const named = (action: string) => actionName(action, subject);
   const confirm = useConfirmStep(useLayout() === "tv");
   const recordLabel = confirm.armed === "record" ? t("guideUi.confirmRecord") : t("guideUi.record");
   const seriesLabel = hasPass
-    ? t("guideUi.seriesRecording")
+    ? rules?.scheduled || active ? t("guideUi.seriesRecording") : t("guideUi.ruleSaved")
     : confirm.armed === "series"
       ? cat === "sports"
         ? t("guideUi.confirmEvery")
@@ -137,12 +154,13 @@ export function ProgramSheet({ channel, airing: listed, onClose, onWatch }: { ch
             {airing?.finale ? <span className="tag">{t("guideUi.finale")}</span> : null}
             {airing?.rating ? <span className="tag">{airing.rating}</span> : null}
             {airing?.episodeLabel ? <span className="tag">{airing.episodeLabel}</span> : null}
-            {rec === "recording" ? <span className="tag rec">{t("guideUi.recording")}</span> : rec === "scheduled" ? <span className="tag rec">{t("guideUi.willRecord")}</span> : null}
+            {rec === "recording" ? <span className="tag rec">{t("guideUi.recording")}</span> : rules?.scheduled ? <span className="tag rec">{t("guideUi.willRecord")}</span> : null}
           </div>
           {airing?.originalAir && firstAiredDate(airing.originalAir, airing.start) ? <p className="ps-sub">{t("guideUi.firstAired", { date: firstAiredDate(airing.originalAir, airing.start) })}</p> : null}
           {airing?.cast ? <p className="ps-sub">{airing.cast}</p> : null}
           {airing?.description && airing.description.trim() !== airing.subtitle?.trim() ? <p className="ps-desc">{airing.description}</p> : null}
-          <div className="ps-actions">
+          {message && <p role="alert">{message}</p>}
+          <div className="ps-actions" aria-busy={saving}>
             {onNow ? (
               <button type="button" className="btn primary" onClick={() => onWatch(shown)}>
                 <PlayIcon /> {t("guideUi.watch")}
@@ -165,7 +183,7 @@ export function ProgramSheet({ channel, airing: listed, onClose, onWatch }: { ch
             ) : null}
             {airing && onNow ? (
               active ? (
-                <button type="button" className="btn" aria-label={named(t("guideUi.stopRecording"))} onClick={() => void stopRecord(active.id)}>
+                <button type="button" className="btn" aria-label={named(t("guideUi.stopRecording"))} onClick={() => void save("record", () => stopRecord(active.id, setMessage))}>
                   <RecordIcon className="tally" /> {t("guideUi.stopRecording")}
                 </button>
               ) : (
@@ -174,24 +192,29 @@ export function ProgramSheet({ channel, airing: listed, onClose, onWatch }: { ch
                   className="btn"
                   aria-label={named(recordLabel)}
                   onBlur={confirm.disarm}
-                  onClick={(event) => confirm.press("record", event, () => void record(channel, airing.title))}
+                  onClick={(event) => confirm.press("record", event, () => void save("record", () => record(channel, airing.title, setMessage)))}
                 >
                   <RecordIcon className="tally" /> {recordLabel}
                 </button>
               )
             ) : null}
-            {airing && upcoming && !hasPass ? (
+            {upcoming && (rules?.conflict || rules?.waiting || (once && !rules?.scheduled)) ? (
+              <button type="button" className="btn" onClick={() => { onClose(); navigate("/schedule"); }}>
+                {rules?.conflict ? t("guideUi.reviewConflict") : t("guideUi.checkSchedule")}
+              </button>
+            ) : null}
+            {airing && upcoming && (!hasPass || !rules?.scheduled) ? (
               once ? (
-                <button type="button" className="btn" aria-label={named(t("guideUi.dontRecord"))} onClick={() => void removePass(once.id)}>
+                <button type="button" className="btn" aria-label={named(t("guideUi.dontRecord"))} onClick={() => void save("record", () => removePass(once.id, setMessage))}>
                   <RecordIcon className="tally" /> {t("guideUi.dontRecord")}
                 </button>
-              ) : rec !== "scheduled" ? (
+              ) : !rules?.scheduled && !rules?.conflict && !rules?.waiting ? (
                 <button
                   type="button"
                   className="btn primary"
                   aria-label={named(recordLabel)}
                   onBlur={confirm.disarm}
-                  onClick={(event) => confirm.press("record", event, () => void recordOnce(airing, channel))}
+                  onClick={(event) => confirm.press("record", event, () => void save("record", () => recordOnce(airing, channel, setMessage)))}
                 >
                   <RecordIcon className="tally" /> {recordLabel}
                 </button>
@@ -204,7 +227,7 @@ export function ProgramSheet({ channel, airing: listed, onClose, onWatch }: { ch
                 disabled={hasPass}
                 aria-label={named(seriesLabel)}
                 onBlur={confirm.disarm}
-                onClick={(event) => confirm.press("series", event, () => void recordSeries(airing.title, channel.id))}
+                onClick={(event) => confirm.press("series", event, () => void save("series", () => recordSeries(airing.title, channel.id, setMessage)))}
               >
                 {seriesLabel}
               </button>

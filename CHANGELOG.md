@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.20.3 — 2026-12-20
+
+### Changed
+
+- Web Search shows what’s on and what starts in the next hour. Browse by category or find programs that run 30 minutes or less.
+- Selecting an upcoming show or game on Home opens that airing directly.
+
+### Fixed
+
+- Web Search keeps separate matchups and replays distinct, labels episodes, and clears old results as you type.
+- Recording controls check the selected station and airing. Conflicts open Schedule, and failed recording changes show an error in the program details.
+
 ## 0.20.2 — 2026-12-19
 
 ### Changed
