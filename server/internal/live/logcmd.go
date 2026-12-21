@@ -28,13 +28,15 @@ const (
 // would not open) and logged with its cause. The log handler masks
 // passwords and tuner credentials.
 type procLog struct {
-	tag     string
-	mu      sync.Mutex
-	partial []byte
-	tail    []string
-	window  time.Time
-	shown   int
-	dropped int
+	tag           string
+	mu            sync.Mutex
+	partial       []byte
+	tail          []string
+	window        time.Time
+	shown         int
+	dropped       int
+	audioWarnings int
+	clockWarnings int
 }
 
 // logCommand sends cmd's stderr through a procLog tagged with tag.
@@ -75,6 +77,21 @@ func (l *procLog) Write(p []byte) (int, error) {
 }
 
 func (l *procLog) lineLocked(line string) {
+	// Count even the lines hidden by rate limiting. These are decoder reports,
+	// not measurements of what came out of a speaker.
+	lower := strings.ToLower(line)
+	switch {
+	case strings.Contains(lower, "non-monotonous dts"), strings.Contains(lower, "non monotonically increasing dts"),
+		strings.Contains(lower, "queue input is backward in time"), strings.Contains(lower, "timestamp discontinuity"):
+		l.clockWarnings++
+	case strings.Contains(lower, "audio") || strings.Contains(lower, "[ac3 ") || strings.Contains(lower, "[aac ") || strings.Contains(lower, "[eac3 "):
+		for _, marker := range []string{"crc mismatch", "error decoding", "error while decoding", "invalid frame", "corrupt", "frame sync error", "frame size mismatch", "invalid data found", "incomplete frame"} {
+			if strings.Contains(lower, marker) {
+				l.audioWarnings++
+				break
+			}
+		}
+	}
 	l.tail = append(l.tail, line)
 	if len(l.tail) > procTail {
 		l.tail = append(l.tail[:0], l.tail[len(l.tail)-procTail:]...)
@@ -217,4 +234,13 @@ func causeOf(tail []string) exitCause {
 		}
 	}
 	return causeUnknown
+}
+
+func (l *procLog) warnings() (int, int) {
+	if l == nil {
+		return 0, 0
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.audioWarnings, l.clockWarnings
 }

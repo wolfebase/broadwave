@@ -7,8 +7,10 @@ import (
 )
 
 type RenditionStatus struct {
-	Key     string `json:"key"`
-	Viewers int    `json:"viewers"`
+	AudioWarnings int    `json:"audioWarnings,omitempty"`
+	ClockWarnings int    `json:"clockWarnings,omitempty"`
+	Key           string `json:"key"`
+	Viewers       int    `json:"viewers"`
 }
 
 // FeedStatus is one tuned channel as the relay sees it.
@@ -93,7 +95,11 @@ func (h *Hub) Status() []FeedStatus {
 			st.Buffer = bufferStatus(m)
 		}
 		for key, r := range f.renditions {
-			st.Renditions = append(st.Renditions, RenditionStatus{Key: key, Viewers: r.viewers})
+			if r == nil {
+				continue
+			}
+			audio, clock := r.log.warnings()
+			st.Renditions = append(st.Renditions, RenditionStatus{Key: key, Viewers: r.viewers, AudioWarnings: audio, ClockWarnings: clock})
 		}
 		out = append(out, st)
 	}

@@ -28,7 +28,9 @@ test("setup wizard finds the fake tuner", async ({ page }, info) => {
     await snap(page, `setup-sources-${size.name}`, info);
   }
 
+  await page.route("**/api/v1/setup/finish", (route) => route.fulfill({ status: 503, json: { error: "Network interrupted" } }), { times: 1 });
   await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Try setup again" }).click();
   await expect(page.getByRole("button", { name: "Watch" })).toBeVisible({ timeout: 45_000 });
   for (const size of sizes) {
     await atSize(page, size);

@@ -126,7 +126,15 @@ export function DiagnosticsPage() {
                     <strong>{f.guideNumber}</strong> {f.name}
                   </td>
                   <td>{t("diag.tunerLower", { number: f.tuner + 1 })}</td>
-                  <td>{f.renditions.map((r) => `${r.key} (${r.viewers})`).join(", ") || "—"}</td>
+                  <td>
+                    {f.renditions.length === 0 ? "—" : f.renditions.map((r) => (
+                      <div key={r.key}>
+                        {`${r.key} (${r.viewers})`}
+                        {r.audioWarnings ? <div className="diag-warning">{t("diag.audioWarnings", r.audioWarnings)}</div> : null}
+                        {r.clockWarnings ? <div className="diag-warning">{t("diag.clockWarnings", r.clockWarnings)}</div> : null}
+                      </div>
+                    ))}
+                  </td>
                   <td>{f.recording ? t("diag.recording") : ""}</td>
                   <td>{f.exports ? t("diag.appStreams", { count: f.exports }) : ""}</td>
                   <td className="dim">{f.fieldOrder}</td>

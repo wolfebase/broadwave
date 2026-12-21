@@ -829,3 +829,80 @@
   .setup-checks li[data-check="signal"] .setup-check-word { grid-column: 2; }
   .setup-check-text .btn { max-width: 100%; white-space: normal; }
 }
+
+.setup {
+  background: radial-gradient(ellipse at 15% 0%, var(--color-accent-soft), transparent 48%), var(--color-canvas);
+}
+
+.setup-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.setup-path {
+  display: flex;
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  font-size: var(--type-footnote-size);
+  color: var(--color-text-secondary);
+}
+
+.setup-path li {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  position: relative;
+}
+
+.setup-path li + li::before {
+  content: "";
+  height: 2px;
+  position: absolute;
+  top: 23px;
+  right: calc(50% + 27px);
+  width: calc(100% - 54px);
+  background: var(--color-line-strong);
+}
+
+.setup-path svg {
+  width: 48px;
+  height: 48px;
+  padding: 11px;
+  background: var(--color-surface2);
+  border: 1px solid var(--color-line-strong);
+  border-radius: 50%;
+}
+
+.setup-path [data-lit="true"] svg {
+  background: var(--accent-fill);
+  color: var(--color-on-accent);
+  box-shadow: 0 6px 22px var(--color-accent-soft);
+}
+
+.setup-path li[data-lit="true"]::before { background: var(--color-accent); }
+.setup-steps button:disabled { opacity: 0.55; cursor: default; }
+.setup-gear summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
+.setup-gear ol { padding-inline-start: 1.4em; }
+.setup-gear li { margin-bottom: 10px; padding-left: 4px; }
+@media (max-width: 480px) {
+  .setup-path { font-size: 12px; margin-inline: -10px; }
+}
+@media (min-width: 1080px) {
+  .setup-inner {
+    max-width: 1232px;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+    gap: var(--space-12);
+    padding-top: clamp(44px, 9vh, 130px);
+  }
+  .setup-head { position: sticky; top: 36px; gap: var(--space-6); }
+  .setup-head h1 { font-size: clamp(54px, 4.6vw, 74px); text-wrap: balance; }
+  .setup-foot-inner { max-width: 1232px; }
+}
+
+.diag-warning { color: var(--color-warning); font-weight: 600; }

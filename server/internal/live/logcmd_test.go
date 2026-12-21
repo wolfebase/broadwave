@@ -123,3 +123,27 @@ func TestProcessLogIsTaggedAndRateLimited(t *testing.T) {
 		t.Fatalf("split line %q", got)
 	}
 }
+
+func TestRelayWarningsCountAudioAndClockErrorsSeparately(t *testing.T) {
+	l := &procLog{tag: "test"}
+	for _, line := range []string{
+		"[ac3 @ example] frame CRC mismatch",
+		"[aac @ example] Error while decoding corrupt audio",
+		"non monotonically increasing dts to muxer",
+		"Non-monotonous DTS in output stream 0:1",
+		"[aac @ example] Queue input is backward in time",
+		"[h264 @ example] Invalid frame dimensions 0x0",
+		"Stream #0:0: Audio: ac3, 48000 Hz, 5.1",
+	} {
+		fmt.Fprintln(l, line)
+	}
+	for range procTail {
+		fmt.Fprintln(l, "Packet corrupt")
+	}
+	if audio, clock := l.warnings(); audio != 2 || clock != 3 {
+		t.Fatalf("audio %d clock %d", audio, clock)
+	}
+	if a, c := ((*procLog)(nil)).warnings(); a != 0 || c != 0 {
+		t.Fatal("missing encoder reported a warning")
+	}
+}

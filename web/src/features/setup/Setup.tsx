@@ -60,6 +60,8 @@ export function Setup() {
   const [xtreamUser, setXtreamUser] = useState("");
   const [xtreamPass, setXtreamPass] = useState("");
   const [progress, setProgress] = useState<SetupFinish | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [finishError, setFinishError] = useState("");
   const [held, setHeld] = useState(false);
   const [gaveUp, setGaveUp] = useState(false);
   const hold = useRef(false);
@@ -105,25 +107,27 @@ export function Setup() {
   useEffect(() => {
     if (step !== "finish") return;
     let stop = false;
+    setFinishError("");
     void (async () => {
       try {
         let status = await setupFinish();
-        if (!status.running && !status.ready) status = await startSetupFinish();
+        if (!stop && !status.running && !status.ready) status = await startSetupFinish();
         if (!stop) setProgress(status);
         while (!stop && status.running) {
           await new Promise((resolve) => setTimeout(resolve, 500));
+          if (stop) return;
           status = await setupFinish();
           if (!stop) setProgress(status);
         }
-        if (!stop && !status.ready) setNote(t("setup.didNotFinish"));
+        if (!stop && !status.ready) setFinishError(t("setup.didNotFinish"));
       } catch (e: unknown) {
-        if (!stop) setNote(e instanceof Error ? e.message : t("setup.didNotFinish"));
+        if (!stop) setFinishError(e instanceof Error ? e.message : t("setup.didNotFinish"));
       }
     })();
     return () => {
       stop = true;
     };
-  }, [step]);
+  }, [step, attempt]);
 
   // The summary counts what the server just finished, not what loaded before it.
   useEffect(() => {
@@ -150,10 +154,19 @@ export function Setup() {
   const index = steps.findIndex((s) => s.id === step);
 
   async function watch() {
-    await saveSettings({ setupComplete: "1" });
-    await refresh(["channels", "devices", "airings"]);
-    const id = progress?.channelId;
-    navigate(id ? `/watch?channel=${id}` : "/");
+    if (busy || !ready) return;
+    setBusy(true);
+    setFinishError("");
+    try {
+      await saveSettings({ setupComplete: "1" });
+      await refresh(["channels", "devices", "airings"]);
+      const id = progress?.channelId;
+      navigate(id ? `/watch?channel=${id}` : "/");
+    } catch {
+      setFinishError(t("setup.saveProblem"));
+    } finally {
+      setBusy(false);
+    }
   }
 
   const lead = noneFound ? t("setup.leadNoneFound") : !found ? t("setup.leadSearching") : held ? t("setup.leadHeld") : t("setup.leadFound");
@@ -163,16 +176,18 @@ export function Setup() {
     <div className="setup manage" data-setup={step}>
       <div className="setup-inner">
         <header className="setup-head">
-          <span className="brand-tally" aria-hidden="true" />
+          <div className="setup-brand"><span className="brand-tally" aria-hidden="true" />Broadwave</div>
           <h1>{t("setup.title")}</h1>
           <ol className="setup-steps">
             {steps.map((s, i) => (
               <li key={s.id} className={i < index ? "done" : i === index ? "on" : ""}>
                 <button
                   type="button"
+                  disabled={s.id === "finish" && (!found || busy)}
                   aria-current={i === index ? "step" : undefined}
                   onClick={() => {
                     if (s.id === "sources" && step === "finish") stay();
+                    if (s.id !== step) setProgress(null);
                     setStep(s.id);
                   }}
                 >
@@ -181,6 +196,7 @@ export function Setup() {
               </li>
             ))}
           </ol>
+          <SignalPath connected={found} ready={ready} streamed={found && !devices.some((d) => d.tunerCount > 0)} />
         </header>
 
         {step === "sources" ? (
@@ -189,6 +205,17 @@ export function Setup() {
               <h2 id="setup-sources-title">{heading}</h2>
               <p className="dim">{lead}</p>
             </div>
+            {!found ? (
+              <details className="setup-gear">
+                <summary>{t("setup.gear")}</summary>
+                <ol>
+                  <li>{t("setup.cable")}</li>
+                  <li>{t("setup.lan")}</li>
+                  <li>{t("setup.watchAnywhere")}</li>
+                </ol>
+                <p className="dim">{t("setup.gearAlt")}</p>
+              </details>
+            ) : null}
             {devices.length > 0 ? (
               <ul className="setup-found">
                 {devices.map((d) => (
@@ -424,7 +451,7 @@ export function Setup() {
           <FinishStep
             hasTuner={devices.some((device) => device.tunerCount > 0)}
             progress={progress}
-            note={note}
+            note={finishError}
             summary={setupSummary(devices, channels.length)}
             saved={{ user: settings.sdUser, passwordSaved: settings.sdPasswordSet === "1", lineup: settings.sdLineup, url: settings.guideUrl }}
             onListings={() => {
@@ -437,23 +464,48 @@ export function Setup() {
       <div className="setup-foot">
         <div className="setup-foot-inner">
           {step === "sources" ? (
-            <button ref={continueRef} type="button" className="btn primary big" disabled={!found} onClick={() => setStep("finish")}>
+            <button ref={continueRef} type="button" className="btn primary big" disabled={!found || busy} onClick={() => setStep("finish")}>
               {t("setup.continue")} <ChevronIcon />
             </button>
           ) : ready ? (
             <>
               <button type="button" className="btn" onClick={() => connect.current?.showModal()}>{t("setup.connect")}</button>
-              <button ref={watchRef} type="button" className="btn primary big" onClick={() => void watch()}>
+              <button disabled={busy} ref={watchRef} type="button" className="btn primary big" onClick={() => void watch()}>
                 {t("setup.watch")} <ChevronIcon />
               </button>
               <dialog className="setup-room-dialog" ref={connect} aria-labelledby="setup-pair-title">
                 <ConnectScreen />
               </dialog>
             </>
+          ) : finishError ? (
+            <button ref={watchRef} type="button" className="btn primary big" onClick={() => {
+              setProgress(null);
+              setFinishError("");
+              setAttempt((n) => n + 1);
+            }}>{t("setup.tryFinish")}</button>
           ) : null}
         </div>
       </div>
     </div>
+  );
+}
+
+function SignalPath({ connected, ready, streamed }: { connected: boolean; ready: boolean; streamed: boolean }) {
+  const stages = [
+    ...(streamed ? [] : [{ label: t("setup.antenna"), path: "M12 12v9m-4 0h8M8 7a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8M5 4a10 10 0 0 0 0 14M19 4a10 10 0 0 1 0 14M12 11v1" }]),
+    { label: streamed ? t("setup.source") : t("setup.tuner"), path: "M3 11h18v8H3zM3 11l3-6h12l3 6M7 15h1m3 0h1" },
+    { label: t("setup.server"), path: "M3 5h18v6H3zM3 14h18v6H3zM7 8h1m-1 9h1" },
+    { label: t("setup.screen"), path: "M2 4h20v14H2zM8 21h8" },
+  ];
+  return (
+    <ol className="setup-path" aria-label={t("setup.signalPath")}>
+      {stages.map(({ label, path }, i) => (
+        <li key={label} data-lit={ready || (connected && i < stages.length - 1)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>
+          {label}
+        </li>
+      ))}
+    </ol>
   );
 }
 

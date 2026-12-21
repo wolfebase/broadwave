@@ -163,7 +163,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Tuners and signal, encoder and ffmpeg (`encoder.ac4` is false when ffmpeg cannot decode ATSC 3.0 sound), the startup picture benchmark (class, speed, transcode height, the large tile, and how many tiles fit), storage, guide freshness, what the relay is carrying, the last ten channel starts (`starts`, seconds from the watch to the first segment split into tune, keyframe, encoder, and segment, newest first), feed counts, recent logs, connected apps, recent activity, and `soundChecks`, each watched or recorded ATSC 3.0 channel's main-sound check ({channelId, guideNumber, state, at}), what it is doing or why it is not running. HDHomeRun emulators report no tuner status, so their tuners are not in `tuners`; `emulators` lists each one (`deviceId`, `name`, `model`, `tunerCount`, and `streams`, how many of its tuners this server has open). */
+        /** @description Tuners and signal, encoder and ffmpeg (`encoder.ac4` is false when ffmpeg cannot decode ATSC 3.0 sound), the startup picture benchmark (class, speed, transcode height, the large tile, and how many tiles fit), storage, guide freshness, what the relay is carrying (each entry in relay[].renditions[] can include audioWarnings and clockWarnings, counts of decoder errors in sound and timestamp discontinuities on the current encoder process, omitted at zero), the last ten channel starts (`starts`, seconds from the watch to the first segment split into tune, keyframe, encoder, and segment, newest first), feed counts, recent logs, connected apps, recent activity, and `soundChecks`, each watched or recorded ATSC 3.0 channel's main-sound check ({channelId, guideNumber, state, at}), what it is doing or why it is not running. HDHomeRun emulators report no tuner status, so their tuners are not in `tuners`; `emulators` lists each one (`deviceId`, `name`, `model`, `tunerCount`, and `streams`, how many of its tuners this server has open). */
         get: operations["getDiagnostics"];
         put?: never;
         post?: never;
@@ -7216,7 +7216,7 @@ export interface operations {
     getArt: {
         parameters: {
             query?: {
-                /** @description Width in pixels, from 32 to 960. A smaller picture is not enlarged. */
+                /** @description Width in pixels, from 32 to 1920 for a listing or 32 to 960 for a channel logo. A smaller picture keeps its native size. */
                 w?: number;
             };
             header?: never;
