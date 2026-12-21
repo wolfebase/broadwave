@@ -1,8 +1,8 @@
 # Set up a server
 
-Installed the Broadwave app first? The app needs a Broadwave server at home. One person in the house sets it up once. Everyone else just opens the app.
+One person sets up a server to watch broadcasts at home. If Broadwave already runs in your household, [connect to it](#3-open-the-app).
 
-Want to look around first? Choose **Try the demo** in the app. It plays sample films with no server.
+Want to look around first? Choose **Try the demo** in the app. It plays four sample films with no server. Open Live Guide and choose 4.1 Big Buck Bunny. When you’re ready for your own channels, open Settings, go to Server and choose **Leave the demo**.
 
 ## What you need
 
@@ -25,7 +25,7 @@ In a browser, open `http://<the computer's address>:8477`. Setup finds the tuner
 
 ## 3. Open the app
 
-On the same Wi-Fi, the app finds the server on its own. Pick it. If it doesn't show up, type the address from step 2.
+Join your home Wi-Fi. Choose **Look for my server**, allow Local Network access and pick your server. If it doesn’t show up, type the network address from step 2. Ask the person who set it up for that address or to pair your device if the server needs approval. The address **localhost** only works on the computer running Broadwave.
 
 Every browser in the house can watch too, at the same address. No install needed.
 

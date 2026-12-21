@@ -6,6 +6,8 @@ One tune of a channel feeds every screen and every recording. Screens in the hou
 
 ## Start here
 
+- [Preview four channels](https://wolfebase.github.io/broadwave/#look) before installing
+- [Connect to your household](server.md#3-open-the-app) when someone already set up a server
 - [Set up a server](server.md), if you installed the app first
 - [Install](install.md) on Docker or Unraid
 - [First run](first-run.md)
