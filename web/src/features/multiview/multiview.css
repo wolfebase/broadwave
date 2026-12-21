@@ -150,6 +150,34 @@ html:root[data-layout="tv"] section.mv:focus-visible {
   grid-template-rows: 1fr 1fr;
 }
 
+/* Keep 16:9 tiles together on tall screens. The featured picture sits
+   above the smaller ones when the screen is taller than it is wide. */
+@container (aspect-ratio < 1) {
+  .mv-grid {
+    align-self: center;
+  }
+  .mv-grid[data-layout="quad"] {
+    max-height: calc((100cqw - 26px) * 9 / 16 + 14px);
+  }
+  .mv-grid.stacked[data-layout="2up"] {
+    max-height: calc((100cqw - 20px) * 9 / 8 + 14px);
+  }
+  .mv-grid[data-layout="1+2"] {
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: 2fr 1fr;
+    max-height: calc((100cqw - 20px) * 27 / 32 + 14px);
+  }
+  .mv-grid[data-layout="1+3"] {
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: 3fr 1fr;
+    max-height: calc((100cqw - 20px) * 3 / 4 + 14px);
+  }
+  .mv-grid:is([data-layout="1+2"], [data-layout="1+3"]) .mv-cell:first-child {
+    grid-row: 1;
+    grid-column: 1 / -1;
+  }
+}
+
 .mv-cell {
   min-width: 0;
   min-height: 0;
@@ -184,6 +212,7 @@ html:root[data-layout="tv"] section.mv:focus-visible {
 .mv-meta {
   position: absolute;
   left: 10px;
+  max-width: calc(100% - 20px);
   top: 10px;
   display: flex;
   align-items: center;
@@ -204,7 +233,14 @@ html:root[data-layout="tv"] section.mv:focus-visible {
   opacity: 1;
 }
 
+@container (width < 250px) {
+  .mv-meta { left: 4px; top: 4px; max-width: calc(100% - 8px); gap: 4px; }
+  .mv-audio span { display: none; }
+}
+
 .mv-audio {
+  flex: none;
+  white-space: nowrap;
   margin-left: 4px;
   font-weight: 600;
 }
