@@ -63,6 +63,9 @@ type Presence struct {
 }
 
 type client struct {
+	device  string
+	revoked chan struct{}
+
 	send chan []byte
 	// behind closes when send was full: the client fell behind and is
 	// dropped, so it reconnects and catches up from hello's versions
@@ -358,6 +361,33 @@ var maxClients = 128
 
 // ServeHTTP upgrades to the event socket.
 func (b *Bus) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	b.ServeDevice(w, r, "", nil)
+}
+
+// RevokeDevice ends every socket belonging to the revoked device. The other
+// screens still receive the notification to refresh their device lists.
+func (b *Bus) RevokeDevice(id string) {
+	if id == "" {
+		return
+	}
+	msg := frame("client.revoked", map[string]string{"id": id})
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for c := range b.clients {
+		if c.device == id {
+			select {
+			case c.revoked <- struct{}{}:
+			default:
+			}
+		} else {
+			c.offer(msg)
+		}
+	}
+}
+
+// ServeDevice binds a socket to the grant that opened it. Recheck after
+// registering so a revocation during the HTTP upgrade cannot be missed.
+func (b *Bus) ServeDevice(w http.ResponseWriter, r *http.Request, device string, valid func() bool) {
 	// The HTTP layer refuses other sites; a proxy may rewrite Host, so the
 	// library's Origin-equals-Host check would refuse the web app behind one.
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
@@ -365,7 +395,7 @@ func (b *Bus) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer conn.CloseNow()
-	c := &client{send: make(chan []byte, 64), behind: make(chan struct{}), rooms: map[string]bool{}, here: Presence{Addr: hostOnly(r.RemoteAddr)}}
+	c := &client{device: device, revoked: make(chan struct{}, 1), send: make(chan []byte, 64), behind: make(chan struct{}), rooms: map[string]bool{}, here: Presence{Addr: hostOnly(r.RemoteAddr)}}
 	b.mu.Lock()
 	if len(b.clients) >= maxClients {
 		b.mu.Unlock()
@@ -383,6 +413,9 @@ func (b *Bus) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 
+	if valid != nil && !valid() {
+		return
+	}
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 	go func() {
@@ -392,6 +425,11 @@ func (b *Bus) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		for {
 			select {
 			case <-ctx.Done():
+				return
+			case <-c.revoked:
+				wctx, stop := context.WithTimeout(ctx, 2*time.Second)
+				_ = conn.Write(wctx, websocket.MessageText, frame("client.revoked", map[string]string{"id": device}))
+				stop()
 				return
 			case <-c.behind:
 				_ = conn.Close(websocket.StatusTryAgainLater, "fell behind; reconnect")
@@ -419,7 +457,7 @@ func (b *Bus) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			hello["versions"] = v
 		}
 	}
-	c.send <- frame("hello", hello)
+	c.offer(frame("hello", hello))
 	for {
 		_, raw, err := conn.Read(ctx)
 		if err != nil {

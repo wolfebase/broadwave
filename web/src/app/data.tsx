@@ -25,7 +25,7 @@ import {
   startRecording,
   stopRecording,
 } from "../api";
-import { isForbidden, isUnauthorized, onUnauthorized, settingsForWatcher, writeToken } from "../lib/deviceToken";
+import { isForbidden, isUnauthorized, noteUnauthorized, onUnauthorized, readToken, settingsForWatcher, writeToken } from "../lib/deviceToken";
 import { navigate } from "./router";
 import { events } from "../lib/events";
 import { beginSave, commitSave, followUpRead, LatestReads, type SaveSeq } from "../lib/latest";
@@ -213,6 +213,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
           .then((next) => {
             if (still("settings")) setSettings(next);
             setNeedsPair(false);
+        events().wake();
             setAdmin(true);
           })
           .catch(async (err) => {
@@ -406,6 +407,18 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const versions = useRef<DataVersions | null>(null);
   useEffect(() => {
     const bus = events();
+    // A missed revocation while offline can also prevent the next socket
+    // from opening. Confirm with the server before clearing a local grant.
+    let stopped = false;
+    const checkSeat = () => {
+      const token = readToken();
+      void getClientMe().then((seat) => {
+        if (stopped || token !== readToken() || seat.auth !== "device" || seat.device) return;
+        writeToken("");
+        noteUnauthorized();
+      }).catch(() => undefined);
+    };
+    const offRevoke = bus.on("client.revoked", checkSeat);
     const offActivity = bus.on("activity", (data) => {
       const kind = (data as { kind?: string }).kind;
       if (!versions.current && (kind === "recording" || kind === "delete")) void refresh(["recordings", "passes"]);
@@ -461,8 +474,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
     // A page opened while the server was down has not loaded anything yet.
     const offFirst = bus.on("connection", (up) => {
       if (up && loadFailed.current) back();
+      if (!up && readToken()) checkSeat();
     });
     return () => {
+      stopped = true;
+      offRevoke();
       offBack();
       offFirst();
       offActivity();

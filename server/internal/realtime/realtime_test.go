@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync/atomic"
@@ -1213,4 +1214,47 @@ func TestSlowClientIsDroppedNotSkipped(t *testing.T) {
 		t.Fatal("a client that fell behind was kept")
 	}
 	c.offer([]byte("d")) // a second overflow must not close twice
+}
+
+func TestOnlyRevokedSocketsClose(t *testing.T) {
+	bus := NewBus()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		bus.ServeDevice(w, r, r.URL.Path, func() bool { return r.URL.Path != "/expired" })
+	}))
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
+	defer cancel()
+	connect := func(path string) *websocket.Conn {
+		conn, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http")+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { conn.CloseNow() })
+		return conn
+	}
+	want := func(c *websocket.Conn, kind string) {
+		_, raw, err := c.Read(ctx)
+		var m Message
+		if err != nil || json.Unmarshal(raw, &m) != nil || m.Type != kind {
+			t.Fatalf("want %s, got %s (%v)", kind, raw, err)
+		}
+	}
+	closed := func(c *websocket.Conn) {
+		if _, _, err := c.Read(ctx); err == nil || ctx.Err() != nil {
+			t.Fatalf("socket not closed: %v", err)
+		}
+	}
+	closed(connect("/expired"))
+	a, b, owner := connect("/tv"), connect("/tv"), connect("/owner")
+	for _, c := range []*websocket.Conn{a, b, owner} {
+		want(c, "hello")
+	}
+	bus.RevokeDevice("/tv")
+	for _, c := range []*websocket.Conn{a, b, owner} {
+		want(c, "client.revoked")
+	}
+	closed(a)
+	closed(b)
+	bus.Publish("test", nil)
+	want(owner, "test")
 }

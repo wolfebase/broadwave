@@ -142,6 +142,13 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		httpError(w, "Live updates are only for this server's own pages and apps.", http.StatusForbidden)
 		return
 	}
+	if dev, ok := clientFrom(r.Context()); ok {
+		s.Bus.ServeDevice(w, r, dev.ID, func() bool {
+			_, active, err := s.deviceByID(r, dev.ID)
+			return err == nil && active
+		})
+		return
+	}
 	s.Bus.ServeHTTP(w, r)
 }
 
