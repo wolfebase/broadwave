@@ -3,6 +3,13 @@ import type { Message } from "../runtime.ts";
 export const programSheetMessages = {
   "guideUi.match": "Match guide listings",
   "guideUi.close": "Close",
+  "guideUi.later": "Tuners busy. Another showing fits.",
+  "guideUi.protect": "Record this showing instead and keep your other recordings.",
+  "guideUi.changeStation": "This may also move future episodes of this series to the new channel.",
+  "guideUi.recordLater": "Record the later showing",
+  "guideUi.confirmLater": "Press again to switch",
+  "guideUi.laterSaved": "Recording scheduled for {when}.",
+  "guideUi.recheckLater": "Check Schedule to confirm which showing will record.",
   "guideUi.recordTime": "Record a time",
   "guideUi.recordTimeOn": "Record a time on {channel}",
   "guideUi.noListing": "No listing",

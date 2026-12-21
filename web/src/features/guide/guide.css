@@ -813,3 +813,15 @@ html[data-theme="dark"] .gc-logo[data-tone="dark"] {
   color: inherit;
   font: inherit;
 }
+
+.ps-later, .ps-later-result {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  overflow-wrap: anywhere;
+}
+.ps-later span { font-size: var(--type-footnote-size); }
+.ps-later .btn { justify-self: start; white-space: normal; }

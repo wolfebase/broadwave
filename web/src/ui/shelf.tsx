@@ -55,7 +55,7 @@ export function Shelf({ title, action, children }: { title: string; action?: Rea
   );
 }
 
-export function RecordingCard({ rec }: { rec: Recording }) {
+export function RecordingCard({ rec, episode, badge }: { rec: Recording; episode?: string; badge?: string }) {
   const pct = rec.durationSec && rec.position ? rec.position / rec.durationSec : 0;
   return (
     <button type="button" className="rec-card" onClick={() => navigate(`/play?recording=${rec.id}`)}>
@@ -74,10 +74,11 @@ export function RecordingCard({ rec }: { rec: Recording }) {
             img.src = `/media/art/channel/${rec.channelId}?w=320`;
           }}
         />
+        {badge ? <span className="rc-badge">{badge}</span> : null}
         {pct > 0 ? <Progress value={pct} /> : null}
       </span>
       <span className="rc-title">{rec.title}</span>
-      <span className="rc-sub">{rec.subtitle || formatDateTime(new Date(rec.startedAt), { month: "short", day: "numeric" })}</span>
+      <span className="rc-sub">{[episode, rec.subtitle].filter(Boolean).join(" · ") || formatDateTime(new Date(rec.startedAt), { month: "short", day: "numeric" })}</span>
     </button>
   );
 }

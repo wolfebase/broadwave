@@ -23,13 +23,15 @@ import { pageFitsTiles, StartGate } from "../player/quietStart";
 import { useLiveStream } from "../player/useLiveStream";
 import { refreshScores, scoreLine, useScoreMap, type ScoreGame } from "../sports/scores";
 import { clearBroadcast, fromStillOn, resolveClear, standInIds } from "./clear";
-import { autoCandidates, channelsOnScreen, holdShown, layoutChoices, layoutFromParam, layoutLabel, rememberAuto, rememberLayout, roomId, saveSet, savedAuto, savedLayout, settlePlan, slotsFor, yieldsSound, type MvLayout } from "./storage";
+import { autoCandidates, channelsOnScreen, holdShown, layoutForCount, layoutChoices, layoutFromParam, layoutLabel, rememberAuto, rememberLayout, roomId, saveSet, savedAuto, savedLayout, settlePlan, slotsFor, yieldsSound, type MvLayout } from "./storage";
 import { pickFocus } from "./switcher";
 import { tileArrow } from "./tileArrow";
 import { takeHandoff } from "./handoff";
+import { Lineup } from "./Lineup";
+import { mvMessages } from "../../i18n/messages/mv";
 import "./multiview.css";
 
-const t = bind(multiviewUiMessages);
+const t = bind({ ...mvMessages, ...multiviewUiMessages });
 
 function pressedAt() {
   return Date.now();
@@ -78,6 +80,8 @@ export function Multiview() {
   const layout: MvLayout = layoutFromParam(params.get("layout")) ?? savedLayout();
   const focus = Number(params.get("focus")) || ids[0] || 0;
   const standIns = new Set(standInIds(fromIds, allChannels));
+  const [editing, setEditing] = useState(false);
+  const fixed = params.get("fixed") === "1";
   const guide = params.get("add") === "1";
   // The ring and the sound are separate. Arrows move the ring; Enter moves the sound.
   // A new sound tile (Enter, or the page opening) puts the ring back on that tile.
@@ -135,16 +139,18 @@ export function Multiview() {
   const known = ids.map((id) => channels.find((c) => c.id === id)).filter((c): c is Channel => !!c);
   const blocked = new Set(plan?.blocked.map((b) => b.channelId) ?? []);
   const lineupKey = `${chKey}:${layout}`;
-  const held = shown.key === lineupKey ? shown.ids : new Set<number>();
+  // Reordering must not tear down still-playing tiles while the tuner plan refreshes.
+  const held = shown.key === lineupKey ? shown.ids : new Set(ids.filter((id) => shown.ids.has(id)));
   if (!waiting) {
     const next = holdShown(held, known.map((channel) => channel.id), blocked);
     if (shown.key !== lineupKey || next !== held) setShown({ key: lineupKey, ids: next });
   }
   const costs = new Map(plan?.offers?.map((offer) => [offer.channelId, offer]) ?? []);
   const warning = [...new Set((plan?.stops ?? []).map((stop) => stop.reason).filter(Boolean))].join(" ");
-  const onScreen = waiting ? [] : channelsOnScreen(known.map((c) => c.id), blocked, held, slotsFor(layout));
+  const eligible = known.map((c) => c.id).filter((id) => !waiting || held.has(id));
+  const onScreen = channelsOnScreen(eligible, blocked, held, slotsFor(layout));
   const visible = onScreen.map((id) => known.find((c) => c.id === id)).filter((c): c is Channel => !!c);
-  const ordered = layout === "2up" || layout === "quad" ? visible : [visible.find((c) => c.id === focus) ?? visible[0], ...visible.filter((c) => c.id !== focus)].filter((c): c is Channel => !!c);
+  const ordered = fixed || layout === "2up" || layout === "quad" ? visible : [visible.find((c) => c.id === focus) ?? visible[0], ...visible.filter((c) => c.id !== focus)].filter((c): c is Channel => !!c);
   const dropped = (plan?.blocked ?? []).filter((item) => !held.has(item.channelId));
   const notice = warning || dropped[0]?.reason || plan?.note || "";
   const shared = sharedMosaics(settings.exportMosaics);
@@ -152,7 +158,7 @@ export function Multiview() {
   const shareFull = addMosaic(shared, "").slot < 0;
   const shareKey = shareable ? mosaicKey(ordered.some((c) => c.id === focus) ? focus : ordered[0].id, ordered.map((c) => c.id)) : "";
   const cachedScores = useScoreMap();
-  const [auto, setAuto] = useState(() => savedAuto());
+  const [auto, setAuto] = useState(() => !fixed && savedAuto());
   const [holdUntil, setHoldUntil] = useState(0);
   const [board, setBoard] = useState<ScoreGame[]>([]);
   const [prior, setPrior] = useState<ScoreGame[]>([]);
@@ -208,6 +214,7 @@ export function Multiview() {
     const selected = parseIds(chKey);
     const timer = scheduleStop(plan?.stops ?? [], selected, focus, (next, nextFocus) => {
       const q = new URLSearchParams();
+      if (fixed) q.set("fixed", "1");
       q.set("ch", next.join(","));
       q.set("layout", layout);
       q.set("focus", String(nextFocus));
@@ -216,7 +223,7 @@ export function Multiview() {
       navigate(`/multiview?${q}`);
     });
     return () => window.clearTimeout(timer);
-  }, [plan, chKey, layout, focus, fromKey, allChannels]);
+  }, [plan, chKey, layout, focus, fromKey, allChannels, fixed]);
 
   useEffect(() => {
     if (!auto) return;
@@ -251,6 +258,7 @@ export function Multiview() {
     if (holdRef.current !== 0 && Date.now() - holdRef.current < 120_000) return;
     if (!autoChannel || autoChannel === focus) return;
     const q = new URLSearchParams();
+    if (fixed) q.set("fixed", "1");
     q.set("ch", chKey);
     q.set("layout", layout);
     q.set("focus", String(autoChannel));
@@ -258,10 +266,11 @@ export function Multiview() {
     const kept = fromStillOn(parseIds(fromKey), parseIds(chKey), allChannels);
     if (kept.length) q.set("from", kept.join(","));
     navigate(`/multiview?${q}`, true);
-  }, [autoChannel, focus, chKey, layout, guide, fromKey, allChannels]);
+  }, [autoChannel, focus, chKey, layout, guide, fromKey, allChannels, fixed]);
 
-  function go(next: { ch?: number[]; layout?: MvLayout; focus?: number; add?: boolean }, replace = true) {
+  function go(next: { ch?: number[]; layout?: MvLayout; focus?: number; add?: boolean; fixed?: boolean }, replace = true) {
     const q = new URLSearchParams();
+    if (next.fixed ?? (fixed && !next.layout)) q.set("fixed", "1");
     const ch = next.ch ?? ids;
     q.set("ch", ch.join(","));
     q.set("layout", next.layout ?? layout);
@@ -339,6 +348,7 @@ export function Multiview() {
   }, [menu, focus]);
 
   function onKey(event: KeyboardEvent) {
+    if (editing) return;
     const k = canonicalKey(event);
     const target = event.target;
     const control = target instanceof Element && target.closest("button, a[href], input, select, textarea");
@@ -484,6 +494,9 @@ export function Multiview() {
         </button>
         <h1>{layoutLabel(layout)}</h1>
         <span className="mv-spacer" />
+        {channels.length >= 2 ? (
+          <button className="btn" type="button" onClick={() => setEditing(true)}>{t("mv.edit")}</button>
+        ) : null}
         <button
           type="button"
           className={auto ? "btn primary" : "btn"}
@@ -503,7 +516,7 @@ export function Multiview() {
           disabled={ordered.length < 2}
           onClick={() => {
             const name = ordered.map((c) => c.displayNumber).join(` ${t("mv.and")} `);
-            saveSet(name, ordered.map((c) => c.id), layout);
+            saveSet(name, ordered.map((c) => c.id), layout, fixed ? focused?.id : undefined);
           }}
         >
           {t("mv.save")}
@@ -524,6 +537,19 @@ export function Multiview() {
           {shared.includes(shareKey) ? t("mv.inApps") : t("mv.addApps")}
         </button>
       </header>
+      {editing ? (
+        <Lineup
+          initial={ordered.map((c) => c.id)}
+          sound={focus}
+          choices={channels.map((channel) => ({ channel, title: airingAt(index, channel.id, now)?.title || channel.displayName }))}
+          close={() => setEditing(false)}
+          play={(ch, audio) => {
+            setEditing(false);
+            setAuto(false);
+            go({ ch, layout: slotsFor(layout) === ch.length ? layout : layoutForCount(ch.length), focus: audio, add: false, fixed: true });
+          }}
+        />
+      ) : null}
       {shareNote?.key === shareKey ? (
         <p className="mv-note" role="status">
           {shareNote.slot == null ? t("mv.shareFailed") : t("mv.shareSaved", { channel: `990.${shareNote.slot}` })}
@@ -544,6 +570,8 @@ export function Multiview() {
             pointed={channel.id === mark}
             gate={gate}
             layout={layout}
+            large={fixed ? channel.id === ordered[0]?.id : undefined}
+            makeBig={() => { setMenu(false); go({ focus: channel.id, fixed: false }); }}
             room={room}
             menu={menu && channel.id === (focused?.id ?? 0)}
             onFocus={() => focusManual(channel.id)}
@@ -612,6 +640,8 @@ function Tile({
   focused,
   pointed,
   layout,
+  large,
+  makeBig,
   room,
   menu,
   onFocus,
@@ -630,6 +660,8 @@ function Tile({
   focused: boolean;
   pointed: boolean;
   layout: MvLayout;
+  large?: boolean;
+  makeBig: () => void;
   room: string;
   menu: boolean;
   onFocus: () => void;
@@ -650,7 +682,7 @@ function Tile({
   const equal = layout === "2up" || layout === "quad";
   // Equal tiles all get the same picture, so moving the sound only unmutes one.
   // A focus-dependent picture restarted both tiles on every swap.
-  const big = focused && !equal;
+  const big = (large ?? focused) && !equal;
   // Layout effects run before the watch effect, so a start in this render has its rank.
   const rank = focused ? 0 : showedPicture ? 1 : 2;
   useLayoutEffect(() => gate.rank(channel.id, rank), [gate, channel.id, rank]);
@@ -658,7 +690,7 @@ function Tile({
   const stream = useLiveStream(videoRef, {
     channelId: channel.id,
     quality: layout === "2up" || big ? "focus" : layout === "quad" || layout === "pip" ? "360" : "tile",
-    audio: equal ? "stereo" : focused ? "auto" : "none",
+    audio: equal || large !== undefined ? "stereo" : focused ? "auto" : "none",
     picture: "broadcast",
     // Each tile has its own room. One shared room steps every tile back when
     // any of them stalls, so a dead stream pauses the pictures that are fine.
@@ -738,7 +770,7 @@ function Tile({
       ) : null}
       {menu ? (
         <div className="mv-menu" role="menu" aria-label={`${channel.displayNumber} ${channel.displayName}`}>
-          <button type="button" role="menuitem" className="btn" aria-label={actionName(t("mv.makeBig"), `${channel.displayNumber} ${channel.displayName}`)} onClick={(e) => { e.stopPropagation(); onFocus(); }}>{t("mv.makeBig")}</button>
+          <button type="button" role="menuitem" className="btn" aria-label={actionName(t("mv.makeBig"), `${channel.displayNumber} ${channel.displayName}`)} onClick={(e) => { e.stopPropagation(); makeBig(); }}>{t("mv.makeBig")}</button>
           <button type="button" role="menuitem" className="btn" aria-label={t("mv.recordOn", { title, channel: `${channel.displayNumber} ${channel.displayName}` })} onClick={(e) => { e.stopPropagation(); onRecord(); }}>{t("mv.record")}</button>
           <button type="button" role="menuitem" className="btn" aria-label={actionName(t("mv.remove"), `${channel.displayNumber} ${channel.displayName}`)} onClick={(e) => { e.stopPropagation(); onRemove(); }}>{t("mv.remove")}</button>
           <button

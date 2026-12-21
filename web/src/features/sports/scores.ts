@@ -70,7 +70,7 @@ export function scoreLine(game: ScoreGame | undefined): string {
   return `${label(away)} ${away.score} · ${label(home)} ${home.score}`;
 }
 
-export function useScoreboard() {
+export function useScoreboard(tick = 0) {
   const [games, setGames] = useState<ScoreGame[]>([]);
   useEffect(() => {
     let cancel = false;
@@ -80,7 +80,7 @@ export function useScoreboard() {
     return () => {
       cancel = true;
     };
-  }, []);
+  }, [tick]);
   return games;
 }
 

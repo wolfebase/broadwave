@@ -11,10 +11,13 @@ import { useLayout } from "../../app/layout";
 import { actionName } from "../../lib/actionName";
 import { categoryOf, dayLabel, isRecording, minutesLeft, progress, recordingKeys, spanLabel } from "../../lib/guide";
 import type { Airing, Channel, TeamFollow } from "../../types";
-import { PlayIcon, RecordIcon } from "../../ui/icons";
+import { PlayIcon, RecordIcon, SideBySideIcon, StarIcon } from "../../ui/icons";
 import { ArtFrame } from "../../ui/ArtFrame";
 import { ChannelBadge, Chip, Empty, LiveDot, Progress, RecDot } from "../../ui/primitives";
 import { layoutForCount, multiviewPath } from "../multiview/storage";
+import { Lineup } from "../multiview/Lineup";
+import { gameKey } from "../home/homeRails";
+import { ProgramArt } from "../home/ProgramArt";
 import { teamScoreShown } from "./board";
 import { bareDate, cardLabel, leagueLabel, matchup } from "./matchup";
 import { isFiction, isGame, leagueOf, playsIn } from "./kind";
@@ -57,8 +60,9 @@ type Item = { channel: Channel; airing: Airing };
 type Card = Item & { also: Channel[] };
 
 export function Sports() {
-  const { channels, index, now, planned, recordings, record, recordSeries, passes } = useData();
+  const { channels, index, now, planned, recordings, record, recordSeries, passes, admin, settings, channelsReady } = useData();
   const player = usePlayer();
+  const [editing, setEditing] = useState(false);
   const [range, setRange] = useState<Range>("today");
   const [filter, setFilter] = useState("all");
   const [teams, setTeams] = useState<TeamFollow[]>([]);
@@ -68,7 +72,7 @@ export function Sports() {
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<{ id: number; side: string }>();
   const pageRef = useRef<HTMLDivElement>(null);
-  const board = useScoreboard();
+  const board = useScoreboard(now);
   useEffect(() => {
     const mine = ++teamN.current;
     getTeams()
@@ -119,7 +123,7 @@ export function Sports() {
   const followed = teams.filter((team) => games.some(({ airing }) => playsIn(matchup(airing), team)));
   const filters = [...leagues.map((l) => `l:${l}`), ...followed.map((team) => `t:${team.name}`)];
   const shownFilter = filters.includes(filter) ? filter : "all";
-  const liveGames = games.filter((x) => Date.parse(x.airing.start) <= now);
+
 
   const inRange = ({ airing }: Item) => {
     const s = Date.parse(airing.start);
@@ -147,7 +151,7 @@ export function Sports() {
   const cards: Card[] = [];
   const seen = new Map<string, Card>();
   for (const it of items) {
-    const key = `${it.airing.gameId || `${it.airing.title}|${it.airing.subtitle ?? ""}`}|${it.airing.start}`;
+    const key = gameKey(it.airing);
     const same = seen.get(key);
     if (same) same.also.push(it.channel);
     else {
@@ -161,6 +165,21 @@ export function Sports() {
     const key = Date.parse(it.airing.start) <= now ? t("sports.liveNow") : dayLabel(it.airing.start, now);
     days.set(key, [...(days.get(key) ?? []), it]);
   }
+
+  const favorite = (it: Item) => followed.some((team) => playsIn(matchup(it.airing), team));
+  const ranked = cards.slice().sort((a, b) =>
+    Number(Date.parse(b.airing.start) <= now) - Number(Date.parse(a.airing.start) <= now) || Number(favorite(b)) - Number(favorite(a)));
+  const featured = ranked[0];
+  const onAir = featured && Date.parse(featured.airing.start) <= now;
+  const score = featured && scoreLine(gameOf(featured.airing));
+  const imagePolicy = !channelsReady ? "wait" : !admin || settings.hideScores === "1" ? "safe" : "all";
+  const stations = new Set<number>();
+  const liveGames = ranked.filter(({ channel, airing }) => {
+    if (Date.parse(airing.start) > now || stations.has(channel.id)) return false;
+    stations.add(channel.id);
+    return true;
+  });
+  const lineup = liveGames.slice(0, 4).map((g) => g.channel.id);
 
   const layout = useLayout();
   const firstKey = items[0]?.airing.id ?? -1;
@@ -196,19 +215,6 @@ export function Sports() {
           <Chip on={range === "today"} onClick={() => setRange("today")}>{t("sports.today")}</Chip>
           <Chip on={range === "week"} onClick={() => setRange("week")}>{t("sports.comingUp")}</Chip>
         </div>
-        {liveGames.length >= 2 ? (
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => {
-              const ids = liveGames.slice(0, 4).map((g) => g.channel.id);
-              const layout = layoutForCount(ids.length);
-              navigate(multiviewPath(ids, layout, ids[0]));
-            }}
-          >
-            {t("sports.watchTogether")}
-          </button>
-        ) : null}
       </header>
       {teamRead === "failed" ? (
         <p role="alert">
@@ -216,7 +222,7 @@ export function Sports() {
           <button type="button" className="btn small" onClick={() => retry((n) => n + 1)}>{t("sports.retry")}</button>
         </p>
       ) : null}
-      {filters.length > 1 ? (
+      {filters.length > 1 || followed.length > 0 ? (
         <div className="guide-chips league-chips" role="group" aria-label={t("sports.filters")}>
           <Chip on={shownFilter === "all"} onClick={() => setFilter("all")}>{t("sports.all")}</Chip>
           {leagues.map((l) => (
@@ -229,6 +235,50 @@ export function Sports() {
             </Chip>
           ))}
         </div>
+      ) : null}
+      {featured ? (
+        <section className="game-day" aria-label={t("sports.gameDay")}>
+          <div className="day-picture">
+            <ProgramArt policy={imagePolicy} airing={featured.airing} station={featured.channel.displayNumber} featured />
+          </div>
+          <div className="day-body">
+            <div className="day-kicker">
+              {favorite(featured) ? <StarIcon filled /> : null}
+              {t("sports.gameDay")}
+              <span>{onAir ? <LiveDot /> : dayLabel(featured.airing.start, now)}</span>
+            </div>
+            <h2 dir="auto">{cardLabel(featured.airing)}</h2>
+            <p>
+              {featured.channel.displayNumber} · {featured.channel.displayName}
+              {" · "}{onAir && score ? score : spanLabel(featured.airing)}
+            </p>
+            {onAir ? (
+              <div className="day-controls">
+                {lineup.length >= 2 ? (
+                  <>
+                    <button type="button" className="btn primary" onClick={() => navigate(multiviewPath(lineup, layoutForCount(lineup.length), lineup[0]))}>
+                      <SideBySideIcon />{t("sports.watchTogether")}
+                    </button>
+                    <button type="button" className="btn" onClick={() => setEditing(true)}>{t("sports.choose")}</button>
+                  </>
+                ) : (
+                  <button type="button" className="btn primary" onClick={() => player.open(featured.channel)}>
+                    <PlayIcon />{t("sports.tuneIn")}
+                  </button>
+                )}
+              </div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+      {editing ? (
+        <Lineup
+          choices={liveGames.map(({ channel, airing }) => ({ channel, title: cardLabel(airing), game: airing.id }))}
+          initial={lineup}
+          sound={lineup[0]}
+          close={() => setEditing(false)}
+          play={(ids, audio) => navigate(multiviewPath(ids, layoutForCount(ids.length), audio) + "&fixed=1")}
+        />
       ) : null}
       {items.length === 0 && (shows.length > 0 || (range !== "week" && games.some(matches))) ? (
         <div className="sports-none">
@@ -253,7 +303,7 @@ export function Sports() {
               const league = leagueFor(airing);
               return (
                 <article key={airing.id} className={liveNow ? "game-card live" : "game-card"}>
-                  {airing.imageUrl ? (
+                  {airing.imageUrl && imagePolicy === "all" ? (
                     <div className="gc-art">
                       <ArtFrame src={`/media/art/airing/${airing.id}?w=640`} width={airing.imageWidth} height={airing.imageHeight} />
                     </div>
