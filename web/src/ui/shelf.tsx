@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { RecordingArt } from "../features/home/ProgramArt";
 import { ChevronIcon } from "./icons";
 import { formatDateTime } from "../i18n/runtime.ts";
 import { navigate } from "../app/router";
@@ -56,24 +57,25 @@ export function Shelf({ title, action, children }: { title: string; action?: Rea
 }
 
 export function RecordingCard({ rec, episode, badge }: { rec: Recording; episode?: string; badge?: string }) {
+  const [noPoster, setNoPoster] = useState(false);
   const pct = rec.durationSec && rec.position ? rec.position / rec.durationSec : 0;
   return (
     <button type="button" className="rec-card" onClick={() => navigate(`/play?recording=${rec.id}`)}>
       <span className="rc-poster">
-        <img
+        {noPoster ? <RecordingArt recording={rec} /> : <img
           src={`/media/poster/${rec.id}`}
           alt=""
           loading="lazy"
           onError={(e) => {
             const img = e.currentTarget;
             if (img.dataset.fallback) {
-              img.style.visibility = "hidden";
+              setNoPoster(true);
               return;
             }
             img.dataset.fallback = "1";
             img.src = `/media/art/channel/${rec.channelId}?w=320`;
           }}
-        />
+        />}
         {badge ? <span className="rc-badge">{badge}</span> : null}
         {pct > 0 ? <Progress value={pct} /> : null}
       </span>

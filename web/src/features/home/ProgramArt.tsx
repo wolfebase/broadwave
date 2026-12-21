@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import type { Airing } from "../../types";
+import type { Airing, Recording } from "../../types";
 import { LiveFrame } from "../../ui/LiveFrame";
 import { FootballScene } from "./FootballScene";
 import { footballArt } from "./football";
@@ -62,7 +62,7 @@ function GuideImage({ src, featured }: { src: string; featured: boolean }) {
   );
 }
 
-function Design({ airing, station }: Source) {
+function Design({ airing, station }: { airing?: Parameters<typeof programArt>[0]; station: string }) {
   const { motif, hue, turn, mark, duel } = programArt(airing, station);
   const style = { "--hue": hue, "--turn": turn } as CSSProperties;
   return (
@@ -72,6 +72,14 @@ function Design({ airing, station }: Source) {
         {mark ? <span className="design-mark" dir="auto">{mark}</span> : null}
         {duel ? <span className="duel"><b dir="auto">{duel[0]}</b><b dir="auto">{duel[1]}</b></span> : null}
       </span>
+    </span>
+  );
+}
+
+export function RecordingArt({ recording }: { recording: Recording }) {
+  return (
+    <span className="program-art" aria-hidden="true">
+      <Design airing={recording} station={recording.guideNumber} />
     </span>
   );
 }
