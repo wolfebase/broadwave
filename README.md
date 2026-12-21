@@ -29,6 +29,10 @@
 
 ## Quick start
 
+[Try four channels in your browser](https://wolfebase.github.io/broadwave/#look) without equipment. Already have the app? Choose **Try the demo** for sample films and a practice DVR, or [join your household](https://wolfebase.github.io/broadwave/#connect) if someone already runs Broadwave.
+
+[Choose your setup](https://wolfebase.github.io/broadwave/#server) for Linux, Unraid, a NAS, Mac or Windows.
+
 You need an antenna, a network TV tuner such as any current [HDHomeRun](docs/tuners.md), and an always-on computer that runs Docker: a mini PC, a NAS, or a home server, on x86-64 or ARM64.
 
 On that computer, if it runs Linux:
@@ -47,7 +51,7 @@ The script checks Docker, your time zone, your user, graphics, and the port, the
 
 Plug an antenna into a network tuner, run Broadwave on one always-on box, and every phone, tablet, TV, and browser in the house becomes a TV. The broadcasts are already in the air for free. Broadwave makes them feel like a paid live TV service, without the bill.
 
-- **Whole-Home Sync.** Every screen on the same channel plays the same frame, so the kitchen never cheers before the living room. Measured 15 ms apart on a real broadcast. Watch together, and pause or rewind moves every screen in the group. [How sync works](docs/guide/sync.md)
+- **Whole-Home Sync.** Screens on the same channel aim for the same frame. A real broadcast test measured a 15 ms gap. AirPlay and external speakers can add audio delay. Watch together, and pause or rewind moves every screen in the group. [How sync works](docs/guide/sync.md)
 - **One tuner, every screen.** Only the server talks to the tuner. Everyone on a channel shares one tune, and so do recordings, so three TVs on the game use one tuner. Plex, Jellyfin, Emby, and Channels can use Broadwave as their tuner too.
 - **A DVR that gets sports.** Follow a team and every game records. A game that runs long keeps recording until it's final. Recordings are the untouched broadcast, in original quality.
 - **The guide is the centerpiece.** A fast guide with artwork and a live preview while you browse, a mini-guide over the player, and search across the guide and your recordings.
@@ -78,7 +82,7 @@ Plug an antenna into a network tuner, run Broadwave on one always-on box, and ev
 
 ## What it looks like
 
-The Apple TV, iPad, and iPhone apps. These are from the demo: Blender's open movies on made-up stations.
+The Apple TV, iPad, and iPhone apps. These show the demo with Blender’s open movies on sample stations. [Download the tour and share artwork](https://wolfebase.github.io/broadwave/launch/).
 
 <p align="center"><img src=".github/readme/apple-tv-1.svg" alt="Apple TV: the Live Guide with your channels along the top and a live preview, and For You with what's on now" width="100%"></p>
 <p align="center"><img src=".github/readme/apple-tv-2.svg" alt="Apple TV: the player's Screens tab with Watch together. iPad with four channels at once, and iPhone with the guide" width="100%"></p>
