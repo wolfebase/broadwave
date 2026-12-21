@@ -287,3 +287,17 @@ func TestOneLineStripsHeaderBreaks(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestPublicCheckCannotDialLocalServices(t *testing.T) {
+	p := policy{publicOnly: true}
+	for _, s := range []string{"127.0.0.1", "::1", "::ffff:10.0.0.3", "192.168.1.1", "100.64.1.2", "fd00::aa", "169.254.169.254", "64:ff9b::c0a8:0101"} {
+		if !p.blocked(net.ParseIP(s)) {
+			t.Errorf("allowed %s", s)
+		}
+	}
+	for _, s := range []string{"1.1.1.1", "2606:4700:4700::1111"} {
+		if p.blocked(net.ParseIP(s)) {
+			t.Errorf("blocked %s", s)
+		}
+	}
+}

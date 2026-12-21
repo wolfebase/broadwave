@@ -1,5 +1,5 @@
 import { request } from "../../api";
-import type { ClientDevice, Invite, InviteGrant, PairGrant, PairPoll, PairTicket, RemoteStatus } from "../../types";
+import type { ClientDevice, Invite, InviteGrant, PairGrant, PairPoll, PairTicket, RemoteCheck, RemoteStatus } from "../../types";
 
 export function listClients() {
   return request<{ devices: ClientDevice[] }>("/api/v1/clients");
@@ -27,6 +27,10 @@ export function claimPair(body: { code: string; name: string; kind: string }) {
 
 export function pollPair(id: string, secret: string) {
   return request<PairPoll>(`/api/v1/pair/${encodeURIComponent(id)}?secret=${encodeURIComponent(secret)}`);
+}
+
+export function checkRemote(signal: AbortSignal) {
+  return request<RemoteCheck>("/api/v1/remote/check", { method: "POST", signal });
 }
 
 export function getRemote() {

@@ -18,12 +18,11 @@ export function DevicesSection({ settings, onChange }: { settings: Settings; onC
       <Group title={h("screen.group")}>
         <ScreenName />
       </Group>
-      <div className="set-block">
-        <PairedDevices deviceAuth={settings.deviceAuth ?? "0"} onChange={onChange} />
-      </div>
-      {/* Away from home is its own component. Its insides belong to the remote-access work. */}
       <div className="set-block set-remote">
         <RemoteAccess onChange={onChange} />
+      </div>
+      <div className="set-block">
+        <PairedDevices deviceAuth={settings.deviceAuth ?? "0"} onChange={onChange} />
       </div>
       <div className="set-block">
         <HomeList heading="h3" groups={["server", "screen"]} title={h("home.group")} lede={h("home.lede")} />

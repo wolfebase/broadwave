@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { events } from "../../lib/events";
 import { getClientMe } from "../../api";
 import { settingsUiMessages } from "../../i18n/messages/settingsUi.ts";
 import { bind } from "../../i18n/runtime.ts";
@@ -33,7 +34,16 @@ export function PairedDevices({
   // The device this browser is signed in as, when it is.
   const [self, setSelf] = useState<{ id: string; name: string } | null>(null);
   const [access, setAccess] = useState<Access>("watch");
-  const [issued, setIssued] = useState("");
+  const [issued, setIssued] = useState<{ id: string; code: string } | null>(null);
+  const [claims, setClaims] = useState(0);
+  useEffect(() => {
+    const off = events().on("pair.claimed", (event) => {
+      const id = (event as { id?: string })?.id;
+      setIssued((current) => current?.id === id ? null : current);
+      setClaims((count) => count + 1);
+    });
+    return () => { off(); };
+  }, []);
   const [code, setCode] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
@@ -56,7 +66,7 @@ export function PairedDevices({
     return () => {
       stop = true;
     };
-  }, [deviceAuth]);
+  }, [deviceAuth, claims]);
 
   useEffect(() => {
     let stop = false;
@@ -91,7 +101,7 @@ export function PairedDevices({
       const scopes = scopesForAccess(access);
       if (!scopes) return;
       const res = await createPairCode({ scopes, kind: "other" });
-      setIssued(res.code);
+      setIssued(res);
     } catch (err: unknown) {
       setError(message(err));
     } finally {
@@ -198,7 +208,7 @@ export function PairedDevices({
               {issued ? t("devices.newCode") : t("devices.showCode")}
             </button>
           </div>
-          {issued ? <p className="pair-code set-code">{formatPairCode(issued)}</p> : null}
+          {issued ? <p className="pair-code set-code">{formatPairCode(issued.code)}</p> : null}
           <form className="set-row stack" onSubmit={(event) => void approve(event)}>
             <div className="set-row-text">
               <label className="set-row-label" htmlFor="approve-code">

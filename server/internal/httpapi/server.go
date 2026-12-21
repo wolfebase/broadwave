@@ -213,6 +213,7 @@ func (s *Server) Handler() http.Handler {
 	api("GET /clients/me", s.clientMe)
 	api("DELETE /clients/{id}", s.revokeClient)
 	api("GET /remote", s.remoteStatus)
+	api("POST /remote/check", s.checkRemote)
 	api("GET /remote/cloudflare", s.cloudflareStatus)
 	api("DELETE /remote/cloudflare", s.cloudflareRemove)
 	api("POST /remote/cloudflare/login", s.cloudflareLogin)

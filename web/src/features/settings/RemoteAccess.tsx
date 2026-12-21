@@ -4,6 +4,7 @@ import { bind } from "../../i18n/runtime.ts";
 import { isForbidden, isUnauthorized } from "../../lib/deviceToken";
 import type { InviteGrant, RemoteStatus, Settings } from "../../types";
 import { events } from "../../lib/events";
+import { RemotePairing } from "./RemotePairing";
 import { CloudflareCard } from "./CloudflareCard";
 import { createInvite, deleteInvite, getRemote } from "./pairApi";
 import { scopeLabel, scopesForAccess } from "./pairCode";
@@ -105,8 +106,14 @@ export function RemoteAccess({ onChange }: { onChange: (values: Partial<Settings
   // The server says when the tunnel or the address changes.
   useEffect(() => {
     const off = events().on("remote.changed", () => void load());
+    const claimed = events().on("pair.claimed", (data) => {
+      const id = (data as { id?: string })?.id;
+      setMade((invite) => invite?.invite.id === id ? null : invite);
+      void load();
+    });
     return () => {
       off();
+      claimed();
     };
   }, [load]);
   const reload = useCallback(() => void load(), [load]);
@@ -175,6 +182,7 @@ export function RemoteAccess({ onChange }: { onChange: (values: Partial<Settings
       <p className="set-group-lede">{t("remote.lead")}</p>
       {status?.here ? <p className="set-group-lede">{t("remote.here")}</p> : null}
       <CloudflareCard remote={status} onRemote={reload} />
+      {status?.remoteUrl ? <RemotePairing key={status.remoteUrl} address={status.remoteUrl} here={status.here} /> : null}
       <Group title={t("remote.invite")} lede={canInvite ? t("remote.inviteLede") : null}>
         {canInvite ? (
           <form className="remote-invite" onSubmit={(event) => void invite(event)}>

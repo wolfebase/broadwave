@@ -5,6 +5,7 @@ export type {
   ClientDevice,
   Invite,
   InviteGrant,
+  RemoteCheck,
   RemoteStatus,
   CloudflareStatus,
   Channel,

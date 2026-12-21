@@ -45,11 +45,14 @@ var metadataIPs = []net.IP{
 // 169.254.169.254 on a network that translates it.
 var nat64 = &net.IPNet{IP: net.ParseIP("64:ff9b::"), Mask: net.CIDRMask(96, 128)}
 
+var sharedNetwork = &net.IPNet{IP: net.IPv4(100, 64, 0, 0).To4(), Mask: net.CIDRMask(10, 32)}
+
 var dialer = &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
 
 // policy is what one client refuses. The tuner client allows link-local.
 type policy struct {
-	linkLocal bool
+	linkLocal  bool
+	publicOnly bool
 }
 
 var (
@@ -76,9 +79,14 @@ func newTransport(p policy) *http.Transport {
 }
 
 var (
-	transport      = newTransport(strict)
-	tunerTransport = newTransport(tuner)
+	publicTransport = newTransport(policy{publicOnly: true})
+	transport       = newTransport(strict)
+	tunerTransport  = newTransport(tuner)
 )
+
+// PublicTransport dials only public addresses. Callers supply the HTTPS
+// origin and must not follow redirects to another service.
+func PublicTransport() *http.Transport { return publicTransport }
 
 // Transport is the dialer that refuses a link-local or metadata address.
 func Transport() *http.Transport { return transport }
@@ -304,6 +312,9 @@ func (p policy) blocked(ip net.IP) bool {
 	}
 	if nat64.Contains(ip) {
 		ip = net.IP(ip[12:16])
+	}
+	if p.publicOnly && (!ip.IsGlobalUnicast() || ip.IsPrivate() || sharedNetwork.Contains(ip)) {
+		return true
 	}
 	if ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() {
 		return true

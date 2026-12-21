@@ -498,6 +498,11 @@ export type RecordingHealth = {
   damaged?: boolean;
 };
 
+export type RemoteCheck = {
+  remoteUrl: string;
+  state: string;
+};
+
 export type RemoteStatus = {
   remoteUrl: string;
   configured: string;

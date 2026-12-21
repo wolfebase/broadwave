@@ -461,3 +461,18 @@ html[data-layout="tv"] .cf-bar {
     transition: none;
   }
 }
+
+.away-pair { margin-block: var(--space-4); }
+.away-pair .set-inline { flex-wrap: wrap; }
+.away-host { overflow-wrap: anywhere; font-size: var(--type-title3-size); }
+.away-steps {
+  display: flex;
+  gap: var(--space-5);
+  flex-wrap: wrap;
+  align-items: center;
+}
+.away-steps > :first-child { flex: 1 1 18rem; min-width: 0; }
+.away-steps p { margin: 0 0 var(--space-3); }
+.away-steps .set-code { margin: 0; font-variant-numeric: tabular-nums; }
+.away-scan { width: min(12rem, 100%); padding: 12px; background: white; border-radius: var(--radius-md); }
+.away-scan svg { width: 100%; display: block; }

@@ -133,7 +133,7 @@ export interface paths {
          * @description WebSocket for live updates and Whole-Home Sync. Every frame is `{"type", "data"}`.
          *
          *     Server to client: `hello` {serverTime, boot, versions} (boot names the server process; a new one means it restarted and every watch and room is gone; versions are the data counters {guide, channels, recordings, schedule, settings}, so a reconnecting app refetches only what moved), `clock` {t0, t1}, `activity` (Event),
-         *     `live.changed` (refetch tuners and sessions), `guide.changed`, `channels.changed`, `recordings.changed`, `schedule.changed`, `settings.changed` {version} (that data changed; refetch it; a burst of writes is one event), `sources.found` {found} (discovery found a different set of tuners or lineups; not sent when nothing changed), `sync.state` (RoomState), `sync.health` (RoomTiming in reply to a channel pulse), `groups.changed` (someone joined or left a group; refetch `/groups`), `game.alert` (GameAlert: a followed team's game starting or a close finish, on a channel this home gets; at most once per game and kind), `screen.watch` {channelId, from} (another screen sent this one a channel; see `/screens`), `screen.remote` {action, from} (a remote pressed a button for this screen; see `/screens/{id}/remote`), `client.revoked` {id} (a paired device was revoked; the device with that id is signed out and should show the sign-in screen), `remote.changed` (Away from home changed; an admin reads `/remote` and `/remote/cloudflare` again), `error` {code, message}.
+         *     `live.changed` (refetch tuners and sessions), `guide.changed`, `channels.changed`, `recordings.changed`, `schedule.changed`, `settings.changed` {version} (that data changed; refetch it; a burst of writes is one event), `sources.found` {found} (discovery found a different set of tuners or lineups; not sent when nothing changed), `sync.state` (RoomState), `sync.health` (RoomTiming in reply to a channel pulse), `groups.changed` (someone joined or left a group; refetch `/groups`), `game.alert` (GameAlert: a followed team's game starting or a close finish, on a channel this home gets; at most once per game and kind), `screen.watch` {channelId, from} (another screen sent this one a channel; see `/screens`), `screen.remote` {action, from} (a remote pressed a button for this screen; see `/screens/{id}/remote`), `pair.claimed` {id} (an issued pairing code or invite was used, without the code or token), `client.revoked` {id} (a paired device was revoked; the device with that id is signed out and should show the sign-in screen), `remote.changed` (Away from home changed; an admin reads `/remote` and `/remote/cloudflare` again), `error` {code, message}.
          *
          *     Client to server: `here` {id, name, kind, channelId} (names this screen; `id` is the app's own stable id, 1-64 letters, digits, or `-`; kind is iphone, ipad, appletv, or web; `channelId` is the channel it plays alone, sent again on each change, so a screen with sync off still shows what it watches in `/screens`), `clock` {t0}, `sync.join` {room, channelId, latency}, `sync.leave` {room},
          *     `sync.command` {room, action: play|pause|seek|live|latency|stalled|ahead|behind|settle|syncall, mediaTime, latency, version}. `stalled` steps a one-screen room or a multiview 2 s further from live, never past its latency target.
@@ -1498,6 +1498,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/remote/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description From home, check that the configured public HTTPS address reaches this server and requires device sign-in. No credentials are sent. */
+        post: operations["checkRemote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/remote/cloudflare": {
         parameters: {
             query?: never;
@@ -2132,6 +2149,11 @@ export interface components {
             /** @description timeout, login_failed, no_zone, bad_cert, name_taken, not_permitted, setup_failed, wrong_account, remove_failed. */
             code: string;
             message: string;
+        };
+        RemoteCheck: {
+            remoteUrl: string;
+            /** @enum {string} */
+            state: "ready" | "missing" | "unreachable" | "redirected" | "origin" | "wrong_server" | "unprotected";
         };
         RemoteStatus: {
             /** @description The address in use: the saved one, or the tunnel's hostname. Empty when there is none. */
@@ -6312,6 +6334,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RemoteStatus"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    checkRemote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Public address check */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteCheck"];
                 };
             };
             401: components["responses"]["Error"];

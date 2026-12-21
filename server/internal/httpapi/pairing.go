@@ -109,13 +109,16 @@ func (s *Server) claimPair(w http.ResponseWriter, r *http.Request) {
 	if store.IsInviteCode(body.Code) {
 		claim = s.Store.ClaimInvite
 	}
-	_, dev, token, err := claim(r.Context(), body.Code, body.Name, body.Kind, s.now())
+	pairing, dev, token, err := claim(r.Context(), body.Code, body.Name, body.Kind, s.now())
 	if err != nil {
 		s.settleCodeTry(r, try, err)
 		writePairError(w, err)
 		return
 	}
 	s.giveBackCodeTry(r, try)
+	if s.Bus != nil {
+		s.Bus.Publish("pair.claimed", map[string]string{"id": pairing.ID})
+	}
 	setDeviceCookie(w, r, token)
 	writeJSON(w, http.StatusCreated, map[string]any{"token": token, "device": dev})
 }
