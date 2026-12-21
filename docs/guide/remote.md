@@ -23,7 +23,7 @@ Do this on the home network, on a device that is an admin. It is refused from ou
 3. In the Cloudflare tab, sign in, pick the domain to use, and choose **Authorize**. Then come back to Broadwave. The tab can be closed.
 4. Settings says **Signed in · example.com**. Type a name for the address. `tv` makes `tv.example.com`.
 5. Choose **Turn on**. Broadwave makes the tunnel, adds the name to your DNS, and connects. It takes a few seconds.
-6. Settings says **Connected** and shows the address, such as `https://tv.example.com`. **Copy address** copies it. Now [invite family](#2-invite-family).
+6. Settings says **Connected** and shows the address, such as `https://tv.example.com`. **Copy address** copies it. Now [connect another screen](#2-connect-another-screen).
 
 The tunnel is named `broadwave-` and the start of the server's id, so it is easy to find in the Cloudflare dashboard under **Zero Trust**, **Networks**, **Tunnels**.
 
@@ -57,7 +57,20 @@ Backups never hold the tunnel token, so restoring one does not start a tunnel. A
 
 A token saved by an older version moves out of the catalog into `secrets/` the first time the new version starts.
 
-### 2. Invite family
+### 2. Connect another screen
+
+For your own TV, pair it once. If you will be traveling, pair a phone or tablet before you leave. You can also ask someone you trust at home to get the code when you arrive.
+
+1. At home, open **Settings → Devices and away from home** in the browser. Under **Connect another screen**, check that the public address reaches this server and requires a code. If you just turned on the tunnel, give it a moment and choose **Check again**.
+2. Choose **Get a 6-digit code**. On a connected iPhone or iPad with permission to manage the server, you can also get the code in **Settings → Server → Away from home**.
+3. On the new TV, choose **Away from home**. Enter just the hostname, such as `tv.example.com`, then the code. On iPhone or iPad, you can scan the QR code in the web settings instead. For a browser, open the public address and enter the code there.
+4. Open the guide. The screen remembers the connection. Each code works once, lasts 10 minutes and allows watching live TV and recordings. Get a fresh code for each screen.
+
+If the new screen is already showing a code, enter **that** code on the connected device and choose **Approve screen**. Only approve screens you recognize. On earlier app versions, choose **Look for my server**, then **Join a home server** to enter the address and code.
+
+### Invite family
+
+Use an invite if the other person will connect later or needs permission to record.
 
 1. On the home network, open **Settings**, **Devices and away from home**, **Invite someone**.
 2. Type who it is for, choose what they may do, and choose **Make an invite**.
@@ -68,7 +81,7 @@ A token saved by an older version moves out of the catalog into `secrets/` the f
 
 On their side:
 
-- **Apple TV, iPhone, or iPad.** Install Broadwave. On the first screen, choose **Join a home server**. Enter the address and the code. On iPhone and iPad, the app link from Settings does the same in one tap.
+- **Apple TV, iPhone, or iPad.** Install Broadwave. Choose **Away from home** (called **Join a home server** in earlier versions). Enter the address and the code. On iPhone and iPad, the app link from Settings does the same in one tap.
 - **A browser.** Open the browser link from Settings, name the browser, and choose **Pair**.
 
 Devices you invited are listed under **Settings**, **Devices and away from home**, **Devices**. **Revoke** stops one at once. **Remove** on a waiting invite stops it before anyone uses it.
@@ -85,7 +98,7 @@ Devices you invited are listed under **Settings**, **Devices and away from home*
 A reverse proxy with its own certificate can publish Broadwave at a name such as `tv.example.com`. Broadwave has to be the whole name: a path such as `example.com/broadwave` is not supported, and the page says so instead of loading. Point the name at `http://<the server's address>:8477` and turn on WebSockets for it (Nginx Proxy Manager calls it Websockets Support). Broadwave treats those requests like the Cloudflare tunnel: each one needs a paired device, whatever device sign-in is set to. That includes the guide, the video, recordings, settings, the support bundle, the playlist (`/export/lineup.m3u`), and the stream URLs. The home network does not change.
 
 1. On the home network, open **Settings**, **Devices and away from home**, **Advanced**, and type the name into **Public address**, such as `tv.example.com`. Broadwave then answers to that name from the apps too, and invite links use it.
-2. [Invite family](#2-invite-family) the same way as with Cloudflare. A browser opens the invite link. The Apple apps choose **Join a home server** and type the address and the code.
+2. [Invite family](#invite-family) the same way as with Cloudflare. A browser opens the invite link. In the Apple apps, choose **Away from home** and type the address and the code.
 
 A request counts as outside the house when any of these is true:
 
