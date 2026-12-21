@@ -107,7 +107,6 @@ export function Setup() {
   useEffect(() => {
     if (step !== "finish") return;
     let stop = false;
-    setFinishError("");
     void (async () => {
       try {
         let status = await setupFinish();
@@ -187,7 +186,10 @@ export function Setup() {
                   aria-current={i === index ? "step" : undefined}
                   onClick={() => {
                     if (s.id === "sources" && step === "finish") stay();
-                    if (s.id !== step) setProgress(null);
+                    if (s.id !== step) {
+                      setProgress(null);
+                      setFinishError("");
+                    }
                     setStep(s.id);
                   }}
                 >
