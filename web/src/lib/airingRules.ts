@@ -17,5 +17,5 @@ export function airingRules(a: Slot, passes: Pass[], planned: PlannedAiring[]) {
   );
   const slot = planned.find((p) => p.airing.channelId === a.channelId && Date.parse(p.airing.start) === start);
   const scheduled = !!slot && !slot.skipped && !slot.conflict && !slot.waiting;
-  return { series, once, scheduled, conflict: !!slot?.conflict, waiting: !!slot?.waiting };
+  return { series, once, scheduled, slot, conflict: !!slot?.conflict, waiting: !!slot?.waiting };
 }

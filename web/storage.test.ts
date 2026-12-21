@@ -53,7 +53,8 @@ test("a saved set keeps the layout it was saved with", () => {
   assert.equal(saved[0].name, "Early games");
   assert.deepEqual(saved[0].channels, [4, 9, 12]);
   assert.equal(saved[0].layout, "1+2");
-  saveSet("Early games", [4, 9, 12], "quad");
+  saveSet("Early games", [4, 9, 12], "quad", 9);
+  assert.equal(savedSets()[0].sound, 9);
   assert.equal(savedSets()[0].layout, "quad");
   assert.equal(savedSets().length, 1);
 });

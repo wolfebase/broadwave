@@ -199,3 +199,71 @@
     gap: var(--space-2);
   }
 }
+
+/* Browse a handful of live channels without starting a stream or a timer. */
+.hero-picks {
+  position: absolute;
+  right: var(--space-5);
+  bottom: var(--space-5);
+  z-index: 2;
+  display: flex;
+  padding: var(--space-1);
+  gap: var(--space-1);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-glass-stroke);
+  background: var(--color-glass-fill);
+  backdrop-filter: blur(var(--space-5));
+}
+.hero-picks button {
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  max-width: 6rem;
+  padding: 0 var(--space-2);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--type-footnote-size);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  border-radius: var(--radius-pill);
+}
+.hero-picks span { display: block; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.hero-picks button:hover { background: var(--color-line); }
+.hero-picks button[aria-pressed="true"] { color: var(--color-canvas); background: var(--color-text); }
+@media (max-width: 1050px), (max-aspect-ratio: 1/1) {
+  .hero:has(.hero-picks) {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: var(--space-4);
+  }
+  .hero-picks {
+    position: relative;
+    inset: auto;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .hero-picks button { flex-shrink: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero > .program-art, .hero > .football-scene { animation: unveil .38s ease-out; }
+}
+@keyframes unveil { from { opacity: .5; transform: scale(1.03); } }
+
+.rc-badge {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  background: var(--color-surface1);
+  border-radius: var(--radius-pill);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--type-footnote-size);
+  font-weight: 700;
+}
+.rc-gap {
+  font-size: var(--type-title1-size);
+  font-weight: 750;
+  background: radial-gradient(ellipse at top, var(--color-accent-soft), transparent), var(--color-surface2);
+}

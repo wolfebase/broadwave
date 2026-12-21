@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { upNext } from "./src/features/library/resume.ts";
 import { buildLibrary, continueWatching, episodeTag, filterRecordings, nextEpisode, recordingSubject, watched } from "./src/features/library/model.ts";
 import { setLocaleMode } from "./src/i18n/runtime.ts";
 import type { Recording } from "./src/types.ts";
@@ -101,4 +102,21 @@ test("the next episode is the next one aired of the same show", () => {
   assert.equal(next(7), 2);
   // None after the last one.
   assert.equal(next(2), undefined);
+});
+
+test("Home offers the next episode or a search for the gap, without picking a duplicate", () => {
+  const last = rec(1, { season: 1, episode: 7, position: 3550, durationSec: 3600, progressAt: "2026-12-12T02:00:00Z" });
+  const next = rec(2, { season: 1, episode: 8 });
+  assert.deepEqual(upNext([next, last]), [{ next }]);
+  const premiere = rec(3, { season: 2, episode: 1 });
+  assert.deepEqual(upNext([last, premiere]), [{ next: premiere }]);
+  const gap = [{ gap: { title: last.title, season: 1, episode: 8 } }];
+  assert.deepEqual(upNext([last, { ...next, episode: 9 }]), gap);
+  assert.deepEqual(upNext([last, { ...next, missing: true }]), gap);
+  assert.deepEqual(upNext([last, next, { ...next, id: 3 }]), []);
+  assert.deepEqual(upNext([last, next, { ...next, id: 3, episode: 3, position: 60 }]), []);
+  for (const change of [{ watched: 1 }, { watched: 2 }, { gameId: "final" }, { category: "Sports" }, { season: 0 }, { partial: true }]) {
+    assert.deepEqual(upNext([{ ...last, ...change }, next]), []);
+    assert.deepEqual(upNext([last, { ...next, ...change }]), []);
+  }
 });

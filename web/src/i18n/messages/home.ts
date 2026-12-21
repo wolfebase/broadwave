@@ -2,6 +2,10 @@ import type { Message } from "../runtime.ts";
 
 export const homeMessages = {
   "home.emptyTitle": "Let's find your tuner",
+  "home.featured": "Featured channels",
+  "home.preview": "Preview {title}",
+  "home.upNext": "Up next",
+  "home.findEpisode": "Find the missing episode",
   "home.setup": "Set up",
   "home.emptyBody": "Connect an HDHomeRun to your network, then search for it.",
   "home.liveNow": "Live now",

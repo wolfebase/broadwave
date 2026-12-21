@@ -5,7 +5,7 @@ const t = bind(mvMessages);
 
 export type MvLayout = "2up" | "1+2" | "1+3" | "quad" | "pip";
 
-export type SavedSet = { name: string; channels: number[]; layout?: MvLayout };
+export type SavedSet = { name: string; channels: number[]; layout?: MvLayout; sound?: number };
 
 export const layoutChoices: { id: MvLayout; readonly label: string }[] = [
   {
@@ -97,10 +97,10 @@ export function savedSets(): SavedSet[] {
   return read().sets;
 }
 
-export function saveSet(name: string, channels: number[], layout: MvLayout = layoutForCount(channels.length)) {
+export function saveSet(name: string, channels: number[], layout: MvLayout = layoutForCount(channels.length), sound?: number) {
   const cur = read();
   const key = channels.join(",");
-  const sets = [{ name, channels, layout }, ...cur.sets.filter((s) => s.channels.join(",") !== key)].slice(0, 8);
+  const sets = [{ name, channels, layout, sound }, ...cur.sets.filter((s) => s.channels.join(",") !== key)].slice(0, 8);
   write({ ...cur, sets });
 }
 

@@ -11,7 +11,7 @@ import { airingAt, categoryLabel, dayLabel, minutesLeft, nextAfter, progress, ti
 import type { Airing, Channel, TeamFollow } from "../../types";
 import { PlayIcon, RecordIcon } from "../../ui/icons";
 import { ProgramSheet } from "../guide/ProgramSheet";
-import { continueWatching } from "../library/resume";
+import { continueWatching, upNext } from "../library/resume";
 import { isLayout, layoutForCount, layoutLabel, multiviewPath, savedSets } from "../multiview/storage";
 import { Atsc3Tag, ChannelBadge, Empty, LiveDot, Progress } from "../../ui/primitives";
 import { RecordingCard, Shelf } from "../../ui/shelf";
@@ -72,11 +72,21 @@ export function Home() {
     [channels, index, now],
   );
 
-  const hero = useMemo(() => {
+  const [preview, setPreview] = useState<number>();
+  const spotlights = useMemo(() => {
     // A game leads; a sports talk show or a sitcom about a team does not.
     const score = (l: Live) => (l.cat === "sports" && l.airing && isGame(l.airing) ? 4 : 0) + (l.channel.favorite ? 2 : 0) + (l.airing ? 1 : 0) + (l.channel.hd ? 0.5 : 0);
-    return [...live].sort((a, b) => score(b) - score(a))[0];
+    const seen = new Set<string>();
+    const picks = [...live].sort((a, b) => score(b) - score(a)).filter((l) => {
+      if (!l.airing) return false;
+      const key = gameKey(l.airing);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).slice(0, 5);
+    return picks.length ? picks : live.slice(0, 1);
   }, [live]);
+  const hero = spotlights.find((l) => l.channel.id === preview) ?? spotlights[0];
   const heading = hero?.airing ? homeHeading(hero.airing) : undefined;
   const sub = hero?.airing ? detail(hero.airing) : "";
   const football = footballArt(hero?.airing);
@@ -138,8 +148,9 @@ export function Home() {
   const heroRecording = hero ? recordingOn(recordings, hero.channel.id, hero.airing) : undefined;
 
   const recordingNow = recordings.filter((r) => r.status === "recording");
-  const resume = continueWatching(recordings);
-  const recent = recordings.filter((r) => r.status !== "recording" && !r.missing && !resume.includes(r)).slice(0, 12);
+  const resume = useMemo(() => continueWatching(recordings), [recordings]);
+  const offers = useMemo(() => upNext(recordings, 10 - resume.length), [recordings, resume.length]);
+  const recent = recordings.filter((r) => r.status !== "recording" && !r.missing && !resume.includes(r) && !offers.some((o) => o.next === r)).slice(0, 12);
 
   function gameCard({ channel, airing }: { channel: Channel; airing: Airing }) {
     const liveNow = Date.parse(airing.start) <= now;
@@ -188,7 +199,7 @@ export function Home() {
     <div className="home">
       {hero ? (
         <section className="hero" data-cat={hero.cat}>
-          <ProgramArt policy={imagePolicy} airing={hero.airing} station={hero.channel.displayNumber} liveChannel={hero.channel.id} featured />
+          <ProgramArt key={hero.channel.id} policy={imagePolicy} airing={hero.airing} station={hero.channel.displayNumber} liveChannel={hero.channel.id} featured />
           <div className="hero-glow" aria-hidden="true" />
           <div className="hero-body">
             <div className="hero-meta">
@@ -233,6 +244,25 @@ export function Home() {
               })()}
             </div>
           </div>
+          {spotlights.length > 1 ? (
+            <div className="hero-picks" role="group" aria-label={t("home.featured")}>
+              {spotlights.map(({ channel, airing }) => {
+                const title = airing ? homeHeading(airing).title : channel.displayName;
+                return (
+                  <button
+                    key={channel.id}
+                    type="button"
+                    aria-label={t("home.preview", { title })}
+                    aria-pressed={channel.id === hero.channel.id}
+                    title={title}
+                    onClick={() => setPreview(channel.id)}
+                  >
+                    <span>{channel.displayNumber}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
         </section>
       ) : null}
 
@@ -260,6 +290,23 @@ export function Home() {
             </span>
           ))}
         </div>
+      ) : null}
+
+      {resume.length + offers.length > 0 ? (
+        <Shelf title={t("home.continueWatching")}>
+          {resume.map((r) => (
+            <RecordingCard key={r.id} rec={r} episode={episodeTag(r)} />
+          ))}
+          {offers.map(({ next, gap }) => next ? (
+            <RecordingCard key={next.id} rec={next} episode={episodeTag(next)} badge={t("home.upNext")} />
+          ) : (
+            <button key={gap.title} type="button" className="rec-card" onClick={() => navigate(`/search?q=${encodeURIComponent(gap.title)}`)}>
+              <span className="rc-poster rc-gap">{episodeTag(gap)}</span>
+              <span className="rc-title">{gap.title}</span>
+              <span className="rc-sub">{t("home.findEpisode")}</span>
+            </button>
+          ))}
+        </Shelf>
       ) : null}
 
       <Shelf title={t("home.onNow")} action={<button className="text-btn" onClick={() => navigate("/guide")}>{t("home.guide")}</button>}>
@@ -328,21 +375,15 @@ export function Home() {
         <Shelf title={t("home.savedSets")}>
           {savedSets().map((set) => {
             const layout = set.layout && isLayout(set.layout) ? set.layout : layoutForCount(set.channels.length);
+            const sound = set.sound && set.channels.includes(set.sound) ? set.sound : undefined;
+            const path = multiviewPath(set.channels, layout, sound ?? set.channels[0]) + (sound ? "&fixed=1" : "");
             return (
-              <button key={set.channels.join(",")} type="button" className="now-card" onClick={() => navigate(multiviewPath(set.channels, layout, set.channels[0]))}>
+              <button key={set.channels.join(",")} type="button" className="now-card" onClick={() => navigate(path)}>
                 <span className="nc-title" dir="auto">{set.name}</span>
                 <span className="nc-foot dim">{layoutLabel(layout)}</span>
               </button>
             );
           })}
-        </Shelf>
-      ) : null}
-
-      {resume.length > 0 ? (
-        <Shelf title={t("home.continueWatching")}>
-          {resume.map((r) => (
-            <RecordingCard key={r.id} rec={r} />
-          ))}
         </Shelf>
       ) : null}
 
