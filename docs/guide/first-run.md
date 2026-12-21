@@ -2,6 +2,12 @@
 
 Open `http://<your-server>:8477`. The first page is titled "Let's set up your TV." It has two steps, Sources and Ready.
 
+## Before you start
+
+For antenna TV, connect the antenna cable to your network tuner and connect the tuner to your router. Leave the computer running Broadwave on this network. The diagram on the setup page lights up as Broadwave finds a source and prepares the first channel.
+
+No equipment yet? Open the Broadwave app on iPhone, iPad or Apple TV and choose **Try the demo** to browse four sample channels. The demo runs on that device. You can return to setup from Settings.
+
 ## Sources
 
 Setup looks for an HDHomeRun on the network. While it looks, the heading says "Looking for your tuner…" and the box under it says "Searching…". When a tuner answers, the box shows its name, how many tuners it has, how many channels it listed, and the word Found. The line under the heading says "Found it. Setup moves on in a few seconds. Tap anything here to stay." Tap or type anything on the page and it waits: "Take your time. Continue when you're ready."
@@ -29,6 +35,8 @@ Ready says "Setting up your TV" while it runs six checks, and marks each one Wor
 4. Favorites.
 5. Picture. The server times a 1080p60 encode and shows how fast it ran.
 6. Signal.
+
+If the server stops responding, choose **Try setup again**. Broadwave checks what already finished before restarting setup.
 
 Then the heading sums it up (the channels, the tuners, and the guide when some listings are in) and says "Ready to watch." Choose Watch. Below, "Watch on your other screens" says how to connect the rest of the house.
 
