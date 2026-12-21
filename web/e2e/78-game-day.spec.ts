@@ -108,3 +108,21 @@ test("Home previews switch channels and a changed DVR suggestion stays in the sh
   await expect(resolve).toHaveCount(0);
   expect(writes).toBe(2);
 });
+
+test("a finished series gets art when posters fail and offers Search for a gap", async ({ page }) => {
+  const recordings = [1, 2, 3, 4].map((id) => ({
+    id, title: id < 3 ? "Thursday Nights" : "Mountain House", category: "Series", status: "complete",
+    guideNumber: "4.1", channelId: 1, startedAt: "2026-12-01T10:00:00Z", season: 1, episode: id === 4 ? 5 : id,
+    position: id % 2 ? 3580 : undefined, durationSec: 3600, progressAt: id % 2 ? "2026-12-01T10:30:00Z" : undefined,
+  }));
+  await page.route("**/api/v1/settings", (r) => r.fulfill({ json: { setupComplete: "1" } }));
+  await page.route("**/api/v1/recordings", (r) => r.fulfill({ json: { recordings } }));
+  await page.route("**/media/poster/**", (r) => r.fulfill({ status: 404, body: "" }));
+  await page.goto("/");
+  const next = page.locator(".rec-card", { hasText: "Up next" });
+  await expect(next).toContainText("S1 E2");
+  await expect(next.locator(".rc-poster .program-art")).toBeVisible();
+  await expect(page.locator(".rc-gap")).toHaveText("S1 E4");
+  await page.getByText("Find the missing episode").click();
+  await expect(page).toHaveURL(/search\?q=Mountain%20House/);
+});
