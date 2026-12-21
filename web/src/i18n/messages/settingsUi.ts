@@ -194,6 +194,7 @@ export const settingsUiMessages = {
   "away.valid": "One use · {time} left",
   "away.done": "Screen connected. You can manage it under Devices.",
   "away.expired": "This code expired. Get another one when you’re ready.",
+  "away.limited": "Too many pairing attempts. Wait a few minutes before getting another code.",
   "away.failed": "Couldn’t make a code. Check your connection and try again.",
   "remote.lead": "Watch outside the house, and let family watch too. Only devices you invite can open it. The home network stays as it is.",
   "remote.state.off": "Off. Nothing outside the house can reach this server.",

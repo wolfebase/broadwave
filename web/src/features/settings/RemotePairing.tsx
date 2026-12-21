@@ -77,8 +77,9 @@ export function RemotePairing({ address, here }: { address: string; here: boolea
       const result = await createPairCode({ scopes: ["watch"] });
       setNow(Date.now());
       setTicket(result);
-    } catch {
-      setNotice(t("away.failed"));
+    } catch (error) {
+      const limited = error instanceof Error && "status" in error && error.status === 429;
+      setNotice(limited ? t("away.limited") : t("away.failed"));
     } finally {
       setBusy(false);
     }

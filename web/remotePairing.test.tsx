@@ -63,3 +63,14 @@ test("a remote admin can issue a watch code without calling the home-only check 
   expect(host.textContent).toContain("expired");
   expect(host.querySelector("svg")).toBeNull();
 });
+
+test("the owner can wait out a pairing limit and retry without reloading", async () => {
+  api.createPairCode.mockRejectedValueOnce(Object.assign(new Error(), { status: 429 }));
+  await mount();
+  await issue();
+  expect(host.textContent).toContain("Wait a few minutes");
+  expect(host.querySelector("svg")).toBeNull();
+  await issue();
+  expect(host.textContent).not.toContain("Wait a few minutes");
+  expect(host.querySelector("svg")).not.toBeNull();
+});
