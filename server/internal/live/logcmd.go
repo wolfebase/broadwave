@@ -215,6 +215,9 @@ var gpuFFmpeg = []string{
 func causeOf(tail []string) exitCause {
 	header, sound := false, false
 	for _, line := range tail {
+		if strings.Contains(line, "Error initializing bitstream filter: aac_adtstoasc") {
+			return causeParams
+		}
 		header = header || strings.Contains(line, "Could not write header")
 		for _, s := range paramsFFmpeg {
 			sound = sound || strings.Contains(line, s)

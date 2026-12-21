@@ -40,7 +40,7 @@ When a recording is about to start, Broadwave holds a free tuner for it, so a ne
 
 ## How far behind live is the picture?
 
-Settings, Live delay, is how far behind live a channel starts on that device. Lowest is about 6 seconds, Balanced is 16, and Stable is 20. iPhone, iPad, and Apple TV offer Balanced and Stable. A room with an Apple screen is not left on Lowest, and a channel whose pictures come in long groups uses Stable for that room. On the web, asking for Lowest while an Apple screen is in the room still shows "An Apple device is watching, so this channel stays at Balanced." On the web, sync is on unless you turn it off. On iPhone, iPad, and Apple TV, a channel starts right away, and Sync screens in the player lines it up. [Sync](sync.md) is the switch and Watch together.
+The first screen on a channel sets its live delay. **Lowest** is the default and aims for about 6 seconds behind live. Choose **Balanced** for about 16 seconds or **Stable** for about 20 seconds if the connection struggles. Some channels and older players need the extra buffer even when you select Lowest. See [Whole-Home Sync](sync.md).
 
 ## Where do recordings go?
 

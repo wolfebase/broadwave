@@ -206,6 +206,8 @@ func codecName(raw string) string {
 		return "ac3"
 	case c == "eac3" || c == "ec3":
 		return "eac3"
+	case c == "aac_latm" || c == "aaclatm":
+		return "aac_latm"
 	case strings.HasPrefix(c, "aac"):
 		return "aac"
 	case c == "ac4":
@@ -392,6 +394,9 @@ func DecideFor(src Source, caps Caps, p Prefs, encoder string, host Host) Decisi
 		case surroundAC4(a, src, caps) && quality != "saver":
 			r.Audio = "ac3"
 			why = append(why, "5.1 AC-3")
+		case caps.Platform == "tvos" && has(caps.Audio, "aac") && src.AudioChannels >= 6 && quality != "saver":
+			r.Audio = "aac6"
+			why = append(why, "5.1 AAC")
 		default:
 			r.Audio = "aac2"
 			why = append(why, "stereo")
@@ -408,7 +413,7 @@ func DecideFor(src Source, caps Caps, p Prefs, encoder string, host Host) Decisi
 	if p.Even && r.Audio != "none" {
 		r.Even = true
 		if r.Audio == "copy" {
-			if audio == "stereo" || quality == "saver" {
+			if audio == "stereo" || quality == "saver" || (src.AudioChannels > 0 && src.AudioChannels <= 2) {
 				r.Audio = "aac2"
 			} else {
 				r.Audio = "aac6"
@@ -534,6 +539,16 @@ func extraTrackID(i int) uint32 { return uint32(i) + 3 }
 
 func renditionArgs(program int, src Source, r Rendition, encoder, deint string, input string) []string {
 	r = r.normalized()
+	// A tuner can say AAC until the PMT identifies LATM. The ADTS
+	// bitstream filter cannot turn LATM into MP4 samples.
+	if r.Audio == "copy" && (codecName(src.AudioCodec) == "aac_latm" || slices.ContainsFunc(src.Extras, func(track AudioTrack) bool {
+		return codecName(track.Codec) == "aac_latm"
+	})) {
+		r.Audio = "aac2"
+		if src.AudioChannels >= 6 {
+			r.Audio = "aac6"
+		}
+	}
 	args := []string{"-hide_banner", "-loglevel", "warning", "-fflags", "+genpts+discardcorrupt", "-copyts"}
 	transcode := r.Video != "copy"
 	outEnc := encoder
@@ -681,10 +696,9 @@ func renditionArgs(program int, src Source, r Rendition, encoder, deint string, 
 	default:
 		args = append(args, "-af", audioFilter(r), "-c:a", "aac", "-ac", "2", "-b:a", "160k")
 	}
-	// ffmpeg opens an AC-4 track before the decoder has read a frame, so it
-	// has no rate and the conversion falls back to 44.1 kHz. Broadcast sound
-	// is 48 kHz, and many receivers refuse AC-3 at 44.1.
-	if codecName(src.AudioCodec) == "ac4" && r.Audio != "none" && r.Audio != "copy" {
+	// Keep the output clock at broadcast rate, including after loudnorm
+	// (which can select 96 kHz) and AC-4 probing (which can select 44.1).
+	if (r.Even || codecName(src.AudioCodec) == "ac4") && r.Audio != "none" && r.Audio != "copy" {
 		args = append(args, "-ar", "48000")
 	}
 	if len(src.Extras) > 0 && r.Audio != "none" {

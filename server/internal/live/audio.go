@@ -186,7 +186,9 @@ func audioCodecOf(streamType int, desc []byte) (string, bool) {
 		return "ac3", true
 	case streamEAC3:
 		return "eac3", true
-	case streamAAC, streamLATM:
+	case streamLATM:
+		return "aac_latm", true
+	case streamAAC:
 		return "aac", true
 	case streamMP2, streamMP3:
 		return "mp2", true

@@ -164,7 +164,14 @@ func (t *leadTee) Write(b []byte) (int, error) {
 }
 
 func (t *leadTee) Close() error {
-	t.drop()
+	// Once we cut at a keyframe the lead must drain up to it. Throwing
+	// away queued pictures here would leave a gap before sound takes over.
+	t.mu.Lock()
+	if !t.closed {
+		t.queue, t.queued = nil, 0
+		t.closeLocked()
+	}
+	t.mu.Unlock()
 	return t.w.Close()
 }
 

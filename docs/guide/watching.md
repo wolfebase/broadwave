@@ -24,7 +24,7 @@ On iPhone and iPad, Local Network access has to be on for Broadwave (Settings, P
 
 Apple TV uses the same list. The first-run page on the web can show a QR code for the iPhone. That code opens the app on this server. [First run](first-run.md) describes it.
 
-Whole-Home Sync is on unless you turn it off. The switch is in Settings, and the line under it is "Every screen on the same channel shows the same moment, so nobody hears the next room cheer first." Apple devices start a channel at Balanced or Stable, not at Lowest.
+Whole-Home Sync is on unless you turn it off. The switch is in Settings, and the line under it is "Every screen on the same channel shows the same moment, so nobody hears the next room cheer first." On new screens the default is Lowest. Your saved delay still applies.
 
 A recording remembers where you stopped, once you were more than a few seconds in. On the web it resumes a couple of seconds in. On the Apple apps it resumes past five seconds.
 

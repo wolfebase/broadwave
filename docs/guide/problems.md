@@ -84,7 +84,7 @@ Before 0.12.15, a channel with no signal froze the other pictures, including the
 
 ## Watching together
 
-Screens that sit well behind the broadcast are on the room's delay, not a stuck buffer. Lowest is about 6 seconds, Balanced is 16, and Stable is 20. On the web, open Options and choose Live delay. That sets it for the room. On iPhone, iPad, and Apple TV the player's menu is Live delay, and it offers Balanced and Stable. Settings on each device saves a default. An Apple screen is not left on Lowest. In a room with an Apple screen, a channel whose pictures come in long groups uses Stable. [Sync](sync.md) is the rest.
+The first screen on a channel sets its live delay. **Lowest** is the default and aims for about 6 seconds behind live. Choose **Balanced** for about 16 seconds or **Stable** for about 20 seconds if the connection struggles. Some channels and older players need the extra buffer even when you select Lowest. See [Whole-Home Sync](sync.md).
 
 Before 0.11.9, Apple TVs in one room could sit a third of a second apart and never meet. Update the app and the server to 0.11.9 or later.
 

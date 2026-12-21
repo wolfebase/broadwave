@@ -176,6 +176,30 @@ func TestTheTeeStartsTheLeadOnTheFirstPictureAndCutsItBeforeAKeyframe(t *testing
 	}
 }
 
+func TestCloseKeepsQueuedPicturesThroughTheCut(t *testing.T) {
+	tee := newLeadTee(&bufWriter{})
+	tee.pipe = &programPipe{video: 0x31, kind: streamHEVC}
+	sps := []byte{0, 0, 1, 0x42, 1}
+	first := leadPacket(0x31, true, 9000, sps)
+	tee.feed(first)
+	tee.cut.Store(true)
+	tee.feed(leadPacket(0x31, true, 12000, sps))
+	// Simulate a slow lead that has not read the queue when input ends.
+	if err := tee.Close(); err != nil {
+		t.Fatal(err)
+	}
+	lead := &lockedBuf{closed: make(chan struct{})}
+	tee.attach(lead)
+	select {
+	case <-lead.closed:
+		if !bytes.Equal(lead.b.Bytes(), first) {
+			t.Fatal("lost the picture before the cut")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the lead never drained")
+	}
+}
+
 func TestATeeThatCannotReadPacketsLetsThePackagerMoveOn(t *testing.T) {
 	le, err := newLeadEncode(&nopWriter{}, []leadSound{{layout: "stereo"}})
 	if err != nil {

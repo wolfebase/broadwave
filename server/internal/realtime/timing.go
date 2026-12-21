@@ -69,7 +69,7 @@ func (b *Bus) pulse(c *client, data json.RawMessage) {
 	c.readings[p.Room] = p
 	// The first presentation can differ from the measured frame in either
 	// direction. Near live a running player may be unable to speed up.
-	following := p.State == "locked" || (p.State == "syncing" && *p.Drift < 0 && p.Buffer >= 500)
+	following := p.State == "locked" || (p.State == "syncing" && (*p.Drift < 0 || st.Latency == "lowest") && p.Buffer >= 500)
 	if st.Members == 1 && appleKind(c.here.Kind) && following && p.Correction == "none" {
 		if fixed, moved := b.Rooms.followSolo(st.Room, p.Version, *p.Drift); moved {
 			b.publishRoomLocked(fixed)
@@ -109,8 +109,13 @@ func (r *Rooms) followSolo(room string, version, drift int) (RoomState, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	st := r.rooms[room]
-	if st == nil || st.Mode != "follow" || st.Members != 1 || st.Version != version || st.Rate != 1 ||
-		!r.measured[room] || drift < -500 || (drift > -25 && drift < 25) || drift > 20000 {
+	if st == nil || st.Mode != "follow" || st.Members != 1 || st.Version != version || st.Rate != 1 {
+		return RoomState{}, false
+	}
+	// A single low-delay player can be further from live than requested.
+	// Move its clock to the playing frame instead of seeking or rate-shifting
+	// sound before there is another screen to match.
+	if (st.Latency != "lowest" && (!r.measured[room] || drift < -500)) || (drift > -25 && drift < 25) || drift > 20000 {
 		return RoomState{}, false
 	}
 	now := r.now()
@@ -119,6 +124,7 @@ func (r *Rooms) followSolo(room string, version, drift int) (RoomState, bool) {
 		return RoomState{}, false
 	}
 	st.AnchorMedia += float64(drift)
+	r.measured[room] = true
 	st.Version++
 	return *st, true
 }

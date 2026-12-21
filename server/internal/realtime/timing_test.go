@@ -150,3 +150,49 @@ func TestMeasuredScreensCanAgreeBehindTheClock(t *testing.T) {
 		t.Fatal("unsettled pair moved the clock")
 	}
 }
+
+func TestLowDelayRequiresEveryApplePlayerAndAChannel(t *testing.T) {
+	b := NewBus()
+	ch := "channel:73"
+	tv := &client{rooms: map[string]bool{}, send: make(chan []byte, 32)}
+	b.clients[tv] = struct{}{}
+	b.handle(tv, Message{Type: "here", Data: json.RawMessage(`{"kind":"appletv","name":"TV","lowLatency":true}`)})
+	b.handle(tv, Message{Type: "sync.join", Data: json.RawMessage(`{"room":"channel:73","channelId":73,"latency":"lowest"}`)})
+	first, _ := b.Rooms.State(ch)
+	if first.Latency != "lowest" || first.LatencyMS != 6000 {
+		t.Fatalf("fast room: %+v", first)
+	}
+	if b.appleLatencyFor("group:ch73") != "balanced" {
+		t.Fatal("groups still need the segment margin")
+	}
+	b.LongHold = func(id int64) bool { return id == 73 }
+	if b.appleLatencyFor(ch) != "stable" {
+		t.Fatal("long groups need the stable target")
+	}
+	b.LongHold = nil
+	phone := &client{rooms: map[string]bool{}, send: make(chan []byte, 32)}
+	b.clients[phone] = struct{}{}
+	b.handle(phone, Message{Type: "here", Data: json.RawMessage(`{"kind":"iphone","name":"Phone"}`)})
+	b.handle(phone, Message{Type: "sync.join", Data: json.RawMessage(`{"room":"channel:73","channelId":73,"latency":"lowest"}`)})
+	b.handle(tv, Message{Type: "sync.command", Data: json.RawMessage(`{"room":"channel:73","action":"latency","latency":"lowest"}`)})
+	if got, _ := b.Rooms.State(ch); got.Latency != "balanced" {
+		t.Fatalf("legacy viewer lost safety margin: %+v", got)
+	}
+}
+
+func TestLowDelaySoloClockFollowsPlaybackWithoutMovingPeers(t *testing.T) {
+	b := NewBus()
+	const room = "channel:25"
+	st := b.Rooms.JoinAt(room, 25, 0, "lowest")
+	if _, ok := b.Rooms.followSolo(room, st.Version, -18000); ok {
+		t.Fatal("accepted stale frame")
+	}
+	measured, ok := b.Rooms.followSolo(room, st.Version, -2300)
+	if !ok || measured.AnchorMedia != st.AnchorMedia-2300 {
+		t.Fatalf("did not adapt to playable edge: %+v", measured)
+	}
+	b.Rooms.JoinAt(room, 25, 0, "lowest")
+	if _, ok := b.Rooms.followSolo(room, measured.Version, -1500); ok {
+		t.Fatal("changed shared clock")
+	}
+}

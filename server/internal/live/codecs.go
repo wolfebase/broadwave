@@ -66,6 +66,8 @@ func lineupCodec(raw string) string {
 		return "AC3"
 	case "eac3":
 		return "EAC3"
+	case "aac_latm":
+		return "AAC_LATM"
 	case "aac":
 		return "AAC"
 	case "mp2":

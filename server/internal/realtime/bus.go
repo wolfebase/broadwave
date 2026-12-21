@@ -70,11 +70,12 @@ type client struct {
 	// behind closes when send was full: the client fell behind and is
 	// dropped, so it reconnects and catches up from hello's versions
 	// instead of silently missing a change.
-	behind   chan struct{}
-	dropOnce sync.Once
-	rooms    map[string]bool
-	readings map[string]reading
-	here     Presence
+	behind     chan struct{}
+	dropOnce   sync.Once
+	rooms      map[string]bool
+	readings   map[string]reading
+	here       Presence
+	lowLatency bool
 	// said is the channel the screen says it plays, for a screen that joins no
 	// room (sync off). A room it is in wins.
 	said int64
@@ -479,10 +480,11 @@ func (b *Bus) handle(c *client, m Message) {
 	switch m.Type {
 	case "here":
 		var req struct {
-			ID        string `json:"id"`
-			Name      string `json:"name"`
-			Kind      string `json:"kind"`
-			ChannelID int64  `json:"channelId"`
+			ID         string `json:"id"`
+			Name       string `json:"name"`
+			Kind       string `json:"kind"`
+			LowLatency bool   `json:"lowLatency"`
+			ChannelID  int64  `json:"channelId"`
 		}
 		if json.Unmarshal(m.Data, &req) != nil {
 			return
@@ -502,7 +504,8 @@ func (b *Bus) handle(c *client, m Message) {
 		c.said = max(req.ChannelID, 0)
 		// A screen says it again on each channel change. Its rooms only care
 		// when it names itself for the first time or as something else.
-		same := c.here.ID == id && c.here.Name == name && c.here.Kind == kind
+		same := c.here.ID == id && c.here.Name == name && c.here.Kind == kind && c.lowLatency == req.LowLatency
+		c.lowLatency = req.LowLatency
 		c.here.ID = id
 		c.here.Name = name
 		c.here.Kind = kind
@@ -745,7 +748,7 @@ func groupRoom(room string) bool {
 	return strings.HasPrefix(room, "group:")
 }
 
-// appleLatency is the closest to live a room with an Apple screen plays.
+// appleLatency is the fallback for Apple players without low-latency parts.
 const appleLatency = "balanced"
 
 // appleLatencyFor is appleLatency for a room's channel. A channel with long
@@ -753,11 +756,20 @@ const appleLatency = "balanced"
 // itself a group old, so at balanced 1.02x does nothing and the screen
 // falls behind the room.
 func (b *Bus) appleLatencyFor(room string) string {
-	if b.LongHold == nil {
-		return appleLatency
-	}
-	if st, ok := b.Rooms.State(room); ok && b.LongHold(st.ChannelID) {
+	if st, ok := b.Rooms.State(room); ok && b.LongHold != nil && b.LongHold(st.ChannelID) {
 		return "stable"
+	}
+	// Only ordinary channel rooms can negotiate a target from live pulses.
+	// Legacy players and segment-only connections need the full hold-back.
+	if strings.HasPrefix(room, "channel:") {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		for peer := range b.clients {
+			if peer.rooms[room] && appleKind(peer.here.Kind) && !peer.lowLatency {
+				return appleLatency
+			}
+		}
+		return "lowest"
 	}
 	return appleLatency
 }
