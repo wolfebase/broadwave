@@ -747,7 +747,7 @@ function Tile({
         {standIn ? <p className="mv-note" role="status">{copy.player.encrypted}</p> : null}
         {focused ? (
           <span className="mv-audio">
-            <VolumeIcon /> {copy.player.sound}
+            <VolumeIcon /> <span>{copy.player.sound}</span>
           </span>
         ) : null}
       </div>
