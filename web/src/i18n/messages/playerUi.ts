@@ -75,7 +75,7 @@ export const playerUiMessages = {
   "player.on": "On",
   "player.evenVolume": "Even volume",
   "player.motion": "Motion",
-  "player.broadcast60": "Broadcast 60",
+  "player.broadcast60": "Broadcast 60 fps",
   "player.smooth": "Smooth",
   "player.film24": "Film 24",
   "player.liveDelay": "Live delay",

@@ -1099,3 +1099,83 @@ html[data-cc-color="yellow"] video::cue {
 .layout-tv .transport .glass-icon[aria-label]:hover::after {
   content: none;
 }
+
+/* In the tuning card first, then directly over the picture, independent of
+   the transport. A hold replaces the usual Play button in the center. */
+.sync-progress {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  font-size: var(--type-body-size);
+  font-weight: var(--type-headline-weight);
+  line-height: 1.2;
+  pointer-events: none;
+  text-align: start;
+}
+
+.sync-progress:not(.in-card) {
+  position: absolute;
+  top: 32%;
+  left: 50%;
+  translate: -50% -50%;
+  width: max-content;
+  max-width: calc(100% - var(--space-10));
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-glass-stroke);
+  background: color-mix(in srgb, black 84%, transparent);
+  color: white;
+  animation: tuning-in var(--motion-fast) ease-out;
+}
+
+.sync-progress[data-correction="hold"]:not(.in-card) {
+  top: 50%;
+}
+
+.sync-progress svg {
+  width: 1.3em;
+  height: 1.3em;
+}
+
+.sync-track {
+  grid-column: 1 / -1;
+  height: var(--space-1);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, currentColor 25%, transparent);
+}
+
+.sync-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transform-origin: left;
+  background: var(--brand-gradient);
+  transition: transform var(--motion-base) linear;
+}
+
+.sync-progress[data-correction="seek"] .sync-track span {
+  width: 40%;
+  animation: tuning-sweep 1.2s ease-in-out infinite;
+}
+
+:root[data-glass="flat"] .sync-progress:not(.in-card) {
+  background: black;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sync-progress:not(.in-card),
+  .sync-progress[data-correction="seek"] .sync-track span {
+    animation: none;
+  }
+
+  .sync-track span {
+    transition: none;
+  }
+
+  .sync-progress[data-correction="seek"] .sync-track span {
+    width: 100%;
+    opacity: 0.6;
+  }
+}

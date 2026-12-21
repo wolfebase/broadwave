@@ -24,11 +24,11 @@ export const settingsUiMessages = {
   "settings.latest": "Latest activity: {event}",
   "settings.homeProfile": "Home",
   "settings.pictureMotion": "Picture motion",
-  "settings.broadcast": "Broadcast",
+  "settings.broadcast": "Broadcast 60 fps",
   "settings.smooth": "Smooth",
   "settings.film": "Film",
   "settings.pictureHint":
-    "Broadcast rebuilds interlaced channels at 60 frames a second. Smooth adds motion compensation when this server can hold it. Film is for movies.",
+    "Broadcast keeps up to 60 frames per second when available. Smooth uses motion compensation on supported servers. Film is for movies.",
   "settings.lowest": "Lowest",
   "settings.balanced": "Balanced",
   "settings.stable": "Stable",

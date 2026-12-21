@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readLiveDelay, saveLiveDelay } from "./src/lib/events.ts";
 
-test("this screen's live delay is balanced until the viewer picks another", () => {
+test("this screen's live delay is lowest until the viewer picks another", () => {
   const store = new Map<string, string>();
   Object.assign(globalThis, {
     localStorage: {
@@ -11,8 +11,10 @@ test("this screen's live delay is balanced until the viewer picks another", () =
       removeItem: (key: string) => store.delete(key),
     },
   });
-  assert.equal(readLiveDelay(), "balanced");
+  assert.equal(readLiveDelay(), "lowest");
   store.set("broadwave-live-delay", "nope");
+  assert.equal(readLiveDelay(), "lowest");
+  saveLiveDelay("balanced");
   assert.equal(readLiveDelay(), "balanced");
   saveLiveDelay("lowest");
   assert.equal(readLiveDelay(), "lowest");
@@ -21,7 +23,7 @@ test("this screen's live delay is balanced until the viewer picks another", () =
   assert.equal(readLiveDelay(), "stable");
 });
 
-test("a blocked store still plays at the balanced delay", () => {
+test("a blocked store still plays at the lowest delay", () => {
   Object.assign(globalThis, {
     localStorage: {
       getItem: () => {
@@ -29,5 +31,5 @@ test("a blocked store still plays at the balanced delay", () => {
       },
     },
   });
-  assert.equal(readLiveDelay(), "balanced");
+  assert.equal(readLiveDelay(), "lowest");
 });

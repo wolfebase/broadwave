@@ -46,6 +46,7 @@ export function Stage({
   announce,
   onTogglePlay,
   loading,
+  syncHolding,
   onSound,
   hold,
   moreAside,
@@ -87,6 +88,8 @@ export function Stage({
   onTogglePlay?: () => void;
   /** Shown over the picture until the first frame. The chrome stays up meanwhile. */
   loading?: ReactNode;
+  /** An automatic alignment hold is playing from the viewer's perspective. */
+  syncHolding?: boolean;
   /** The viewer changed volume or mute. Live TV remembers it. */
   onSound?: () => void;
   /** Keeps the chrome and the note up, for a note that asks something. */
@@ -104,7 +107,8 @@ export function Stage({
   /** A short note over the picture, such as the channel a swipe moved to. */
   flash?: ReactNode;
 }) {
-  const [paused, setPaused] = useState(false);
+  const [videoPaused, setPaused] = useState(false);
+  const paused = videoPaused && !syncHolding;
   const [timedIdle, setTimedIdle] = useState(false);
   const [open, setOpen] = useState(false);
   const [muted, setMuted] = useState(false);

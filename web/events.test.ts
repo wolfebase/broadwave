@@ -97,6 +97,7 @@ test("a restarted server is named once, and the room is joined again", () => {
   latest().open();
   latest().hear("hello", { boot: "a", serverTime: 1 });
   bus.join("channel:4", 4);
+  assert.equal(latest().sent.find((m) => m.type === "sync.join")?.data?.latency, "lowest");
   assert.deepEqual(seen, []);
 
   // The network drops and comes back to the same process.
@@ -105,7 +106,7 @@ test("a restarted server is named once, and the room is joined again", () => {
   latest().open();
   latest().hear("hello", { boot: "a", serverTime: 2 });
   assert.deepEqual(seen, ["reconnected"]);
-  assert.ok(latest().sent.some((m) => m.type === "sync.join" && m.data?.room === "channel:4"));
+  assert.equal(latest().sent.find((m) => m.type === "sync.join" && m.data?.room === "channel:4")?.data?.latency, "lowest");
 
   // The server restarts.
   latest().lose();

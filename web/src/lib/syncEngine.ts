@@ -15,6 +15,8 @@ export type SyncStatus = {
   members: number;
   room?: RoomState;
   timing?: RoomTiming;
+  /** Only engine-initiated corrections have progress. A pending seek has no ETA. */
+  adjustment?: { kind: "hold" | "trim"; fraction: number } | { kind: "seek" };
 };
 
 const TRIM_MS = 20;
@@ -88,6 +90,8 @@ export class SyncEngine {
   private status: SyncStatus = { state: "off", drift: 0, members: 0 };
   private lastSeek = 0;
   private holdUntil = 0;
+  private holdDuration = 0;
+  private trimPeak = 0;
   private seekLead = 0;
   private usedLead = 0;
   private leadCheck = false;
@@ -209,7 +213,7 @@ export class SyncEngine {
     this.offHealth?.();
     this.health = undefined;
     this.env.bus.leave(this.room);
-    this.video.playbackRate = 1;
+    this.setRate(1);
     this.setStatus({ state: "off", drift: 0, members: 0 });
   }
 
@@ -289,12 +293,17 @@ export class SyncEngine {
       // alone, then seek forward. A large lead pauses in full, since landing
       // behind is corrected and staying ahead is not.
       const lag = this.resumeLag * 1000;
-      let hold = drift - lag;
+      // During a gradual delay change the room clock runs slower than real
+      // time. A wall-time hold of just the drift leaves a second audible trim.
+      const rate = this.state?.rate || 1;
+      const gap = drift / rate;
+      let hold = gap - lag;
       if (hold < TRIM_MS) {
-        hold = drift > STALL_SEEK_MS ? drift : 0;
+        hold = drift > STALL_SEEK_MS ? gap : 0;
         this.stepped = hold === 0;
       }
-      this.resumeExpect = drift - hold - lag;
+      this.resumeExpect = drift - (hold + lag) * rate;
+      this.holdDuration = hold;
       this.holdUntil = now + hold;
       this.rateProbe = null;
       this.pause();
@@ -334,7 +343,9 @@ export class SyncEngine {
 
   /** Changes speed and notes the playhead, so the next tick can tell whether the change stalled the picture. */
   private setRate(rate: number) {
-    if (this.video.playbackRate === rate) return;
+    // Some engines round the assigned rate to float precision. Rewriting
+    // that same speed every tick repeatedly reconfigures the audio clock.
+    if (Math.abs(this.video.playbackRate - rate) < 0.00001) return;
     this.video.playbackRate = rate;
     this.rateProbe = { at: this.env.now(), t: this.video.currentTime, rate };
   }
@@ -346,11 +357,28 @@ export class SyncEngine {
     return false;
   }
 
+  private adjustment(s: SyncStatus, now: number): SyncStatus["adjustment"] {
+    const moving = s.room && s.room.rate > 0 && s.state === "syncing";
+    // Ordinary clock trims should stay invisible. Show larger ones until
+    // aligned, measuring against the largest actual gap during this trim.
+    const trimming = moving && this.trimBy && s.members > 1 && !this.video.paused;
+    this.trimPeak = trimming ? Math.max(this.trimPeak, Math.abs(s.drift)) : 0;
+    if (moving && this.holdUntil > now && this.holdDuration > 0) {
+      return { kind: "hold", fraction: 1 - (this.holdUntil - now) / this.holdDuration };
+    }
+    if (this.trimPeak >= 120) {
+      return { kind: "trim", fraction: 1 - Math.abs(s.drift) / this.trimPeak };
+    }
+    if (s.room && s.room.rate > 0 && s.state === "waiting" && this.leadCheck && this.video.seeking && now - this.lastSeek >= 250 && !this.video.paused) {
+      return { kind: "seek" };
+    }
+  }
+
   private setStatus(s: SyncStatus) {
     const now = this.env.now();
     const bus = this.env.bus;
     if (now - this.heardAt >= 4000 || bus.connected === false) this.health = undefined;
-    this.status = { ...s, timing: this.health };
+    this.status = { ...s, timing: this.health, adjustment: this.adjustment(s, now) };
     this.onStatus(this.status);
     if (!s.room?.timing || !bus.pulse || s.state === "off" || s.members < 2 || bus.connected === false) return;
     const v = this.video;
@@ -383,9 +411,18 @@ export class SyncEngine {
     // The resume timer calls play() when the hold ends. A group pause, or a
     // rewind by another screen, has to cancel that and be handled on this tick.
     if (now < this.holdUntil) {
-      if (st.rate === 0 || groupRewind) {
+      // Re-time a changed delay without briefly restarting the audio.
+      // Go Live can also eliminate a pending hold altogether.
+      const remaining = this.holdUntil - now + this.resumeLag * 1000;
+      const moved = drift != null && Math.abs(drift - remaining * st.rate) > SEEK_MS;
+      if (st.rate === 0 || groupRewind || moved || (drift != null && drift <= 0)) {
         this.pauses.stop();
         this.holdUntil = 0;
+        if (st.rate > 0 && !groupRewind && drift != null && drift > 0 && target != null) {
+          this.correct(drift, target);
+          this.setStatus({ state: "syncing", drift, members: st.members, room: st });
+          return;
+        }
       } else {
         this.setStatus({ state: "syncing", drift: drift ?? this.status.drift, members: st.members, room: st });
         return;

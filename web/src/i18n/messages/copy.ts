@@ -69,7 +69,7 @@ export const copyMessages = {
   "settings.screenNameHint": "Other screens see this name.",
   "settings.liveDelay": "Live delay",
   "settings.liveDelayHint":
-    "How far behind live a channel plays when this device starts it. Lowest is about 6 seconds, Balanced 16, Stable 20. Apple devices play at Balanced or Stable.",
+    "Lowest starts closest to live. Choose Balanced or Stable for more buffering. Screens watching the same channel share a delay.",
   "settings.adaptive": "Adaptive quality",
   "settings.adaptiveHint": "The player switches between 1080p, 720p, and 480p. Apple can also drop to sound only. Off plays one picture. Sound is stereo.",
   "settings.layout": "Layout",
@@ -123,7 +123,7 @@ export const copyMessages = {
   "settings.passwordBody": "Device sign-in is in Devices, and it stays off until you turn it on.",
   "settings.profile": "Profile",
   "player.stats": "Stats",
-  "player.delayApple": "An Apple device is watching, so this channel stays at Balanced.",
+  "player.delayApple": "This channel needs more time to keep playback smooth across screens.",
   "player.playing": "Playing",
   "player.source": "Source",
   "player.output": "Output",

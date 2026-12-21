@@ -289,9 +289,9 @@ const delayKey = "broadwave-live-delay";
 export function readLiveDelay(): LiveDelay {
   try {
     const value = localStorage.getItem(delayKey);
-    return value === "lowest" || value === "stable" ? value : "balanced";
+    return value === "balanced" || value === "stable" ? value : "lowest";
   } catch {
-    return "balanced";
+    return "lowest";
   }
 }
 

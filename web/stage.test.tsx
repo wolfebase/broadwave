@@ -1,6 +1,7 @@
 import { act, useRef, type ReactNode, type RefObject } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
+import { SyncProgress } from "./src/features/player/SyncProgress.tsx";
 import { Stage } from "./src/features/player/Stage.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -25,6 +26,8 @@ type Extra = {
   note?: string;
   noteAction?: ReactNode;
   loading?: ReactNode;
+  syncHolding?: boolean;
+  flash?: ReactNode;
   hold?: boolean;
   more?: ReactNode;
   moreAside?: boolean;
@@ -75,6 +78,8 @@ function mount(extra: Extra = {}) {
         onClose={calls.close}
         onTogglePlay={extra.onTogglePlay}
         loading={extra.loading}
+        syncHolding={extra.syncHolding}
+        flash={extra.flash}
         onSound={calls.sound}
         hold={extra.hold}
         onKeyDown={calls.key}
@@ -330,4 +335,23 @@ test("a held note stays up, and the idle note is read aloud once the bar fades",
     await vi.advanceTimersByTimeAsync(3200);
   });
   expect(quiet.el.querySelector(".sr-only")?.textContent).toBe("On in a moment");
+});
+
+test("an alignment hold shows measured progress, not a viewer Play button", () => {
+  const { el } = mount({
+    syncHolding: true,
+    flash: <SyncProgress members={2} adjustment={{ kind: "hold", fraction: 0.42 }} />,
+  });
+  expect(el.querySelector(".stage-fab")).toBeNull();
+  expect(el.querySelector(".transport-play")?.getAttribute("aria-label")).toBe("Pause");
+  const bar = el.querySelector(".stage-screen [role=progressbar]");
+  expect(bar?.getAttribute("aria-label")).toBe("Syncing 2 screens");
+  expect(bar?.getAttribute("aria-valuenow")).toBe("42");
+});
+
+test("an unmeasured seek never invents a percentage or a second viewer", () => {
+  const { el } = mount({ flash: <SyncProgress members={1} adjustment={{ kind: "seek" }} /> });
+  const bar = el.querySelector(".stage-screen [role=progressbar]");
+  expect(bar?.getAttribute("aria-label")).toBe("Lining up with live…");
+  expect(bar?.hasAttribute("aria-valuenow")).toBe(false);
 });

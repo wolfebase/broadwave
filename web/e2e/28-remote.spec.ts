@@ -303,7 +303,7 @@ test("a remote reaches home, the guide, the player, multiview, settings, and rec
     await press(page, "Enter");
     await expect(page).toHaveURL(/\/settings\/playback$/);
     await until(page, "ArrowDown", async () => page.evaluate(() => Boolean(document.activeElement?.closest("[role='radiogroup'][aria-label='Motion']"))), 30);
-    await until(page, "ArrowLeft", async () => labelIs(page, "Broadcast"), 4);
+    await until(page, "ArrowLeft", async () => labelIs(page, "Broadcast 60 fps"), 4);
     await press(page, "Enter");
     await expect(page.getByRole("radiogroup", { name: "Motion" }).getByRole("radio", { name: "Broadcast" })).toHaveAttribute("aria-checked", "true");
     await page.screenshot({ path: path.join(evidence, "settings.jpg"), type: "jpeg", quality: 60 });

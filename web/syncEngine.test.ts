@@ -529,3 +529,89 @@ test("only fresh replies for this room version and membership confirm alignment"
   assert.equal(h.last().timing, undefined);
   h.engine.stop();
 });
+
+test("the hold meter measures the engine pause and clears when playback resumes", () => {
+  const h = harness();
+  h.engine.start();
+  h.emit(h.state(2000));
+  assert.deepEqual(h.last().adjustment, { kind: "hold", fraction: 0 });
+  h.run(1000);
+  assert.deepEqual(h.last().adjustment, { kind: "hold", fraction: 0.5 });
+  h.run(1250);
+  assert.equal(h.last().adjustment, undefined);
+  assert.equal(h.video.paused, false);
+  h.emit(h.state(0, { rate: 0 }));
+  assert.equal(h.last().adjustment, undefined);
+  assert.equal(h.video.paused, true);
+});
+
+test("a slower room needs a single longer hold without a second correction", () => {
+  const h = harness();
+  h.engine.start();
+  h.emit(h.state(3900, { rate: 0.975 }));
+  h.run(2000);
+  assert.deepEqual(h.last().adjustment, { kind: "hold", fraction: 0.5 });
+  h.run(3500);
+  assert.ok(Math.abs(h.drift()) <= 10);
+  assert.equal(h.last().state, "locked");
+  assert.equal(h.video.seeks.length, 0);
+});
+
+test("a new live target releases a previous hold without interrupting sound again", () => {
+  const h = harness();
+  h.engine.start();
+  h.emit(h.state(4000));
+  h.run(500);
+  h.emit(h.state(0));
+  assert.equal(h.video.paused, false);
+  assert.equal(h.last().adjustment, undefined);
+  h.run(4500);
+  assert.equal(h.video.seeks.length, 0);
+});
+
+test("only substantial trims in a shared room show measured progress", () => {
+  const h = harness();
+  h.engine.start();
+  h.emit(h.state(-30));
+  assert.equal(h.last().adjustment, undefined);
+  h.emit(h.state(-300, { members: 1 }));
+  assert.equal(h.last().adjustment, undefined);
+  h.emit(h.state(-300));
+  assert.deepEqual(h.last().adjustment, { kind: "trim", fraction: 0 });
+  h.run(5000);
+  const half = h.last().adjustment;
+  assert.ok(half?.kind === "trim" && near(half.fraction, 0.5, 0.01));
+  h.engine.stop();
+  assert.equal(h.last().adjustment, undefined);
+});
+
+test("a browser that stores speed at float precision gets one write per correction", () => {
+  const h = harness();
+  let rate = 1;
+  let changes = 0;
+  Object.defineProperty(h.video, "playbackRate", {
+    get: () => rate,
+    set: (value: number) => { rate = Math.fround(value); changes++; },
+  });
+  h.engine.start();
+  h.emit(h.state(300));
+  h.run(4000);
+  assert.equal(changes, 1);
+  h.run(9000);
+  assert.equal(changes, 2);
+  assert.equal(rate, 1);
+});
+
+test("a shorter delay during a hold moves the resume timer without a second pause", () => {
+  const h = harness();
+  h.engine.start();
+  h.emit(h.state(9000));
+  h.run(500);
+  h.emit(h.state(1000));
+  h.run(500);
+  assert.deepEqual(h.last().adjustment, { kind: "hold", fraction: 0.5 });
+  h.run(750);
+  assert.equal(h.video.paused, false);
+  assert.equal(h.video.seeks.length, 0);
+  assert.equal(h.last().adjustment, undefined);
+});

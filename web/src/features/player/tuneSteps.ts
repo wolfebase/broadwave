@@ -6,9 +6,7 @@ const tuneSteps = [
   { at: 18000, id: "player.tuneWeak" },
 ] as const;
 
-/** The words for a start that has run this long. Lining up is said only while Line up automatically is on, as on the Apple apps. */
-export function tuneStepId(elapsed: number, lining: boolean) {
-  const step = [...tuneSteps].reverse().find((s) => elapsed >= s.at) ?? tuneSteps[0];
-  return step.id === "player.tuneAlmost" && lining ? "player.tuneLive" : step.id;
+/** Alignment is a measured player state. Elapsed time alone says nothing about it. */
+export function tuneStepId(elapsed: number) {
+  return ([...tuneSteps].reverse().find((s) => elapsed >= s.at) ?? tuneSteps[0]).id;
 }
-

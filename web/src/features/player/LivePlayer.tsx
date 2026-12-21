@@ -33,6 +33,7 @@ import { listingNote } from "./outage";
 import { streamAudioLabel } from "./audioLabel";
 import { soundFor } from "./sounds";
 import { recordingHoldingStart, scrubHold, startOverChoice } from "./startOver";
+import { SyncProgress } from "./SyncProgress";
 import { Stage } from "./Stage";
 import { groupRoom, peopleSentence, personLabel, useGroup } from "./together";
 import { useLiveStream } from "./useLiveStream";
@@ -149,6 +150,8 @@ export function LivePlayer({
     [],
   );
   const sync: SyncStatus = stream.syncStatus;
+  const adjustment = syncing && !error && !stream.reconnecting && sync.room?.room === room ? sync.adjustment : undefined;
+  const syncHolding = adjustment?.kind === "hold";
   const [panel, setPanel] = useState<"none" | "guide" | "info" | "sync" | "help" | "move">("none");
   const moveButton = useRef<HTMLButtonElement>(null);
   // Options comes back when the move panel closes; focus goes to the button that opened it.
@@ -417,7 +420,7 @@ export function LivePlayer({
   function togglePlay() {
     const video = videoRef.current;
     if (!video) return;
-    if (video.paused) playLive();
+    if (video.paused && !syncHolding) playLive();
     else pauseLive();
   }
 
@@ -777,7 +780,10 @@ export function LivePlayer({
       timeText={liveTime}
       valueText={programAt ? t("player.programAt", { time: timeLabel(programAt), state: liveLabel }) : undefined}
       // The tuning card already names the channel; the note is for a change that is instant.
-      flash={flashChannel && !tuning ? (
+      syncHolding={syncHolding}
+      flash={adjustment && !tuning && mode === "full" ? (
+        <SyncProgress adjustment={adjustment} members={sync.members} />
+      ) : flashChannel && !tuning ? (
         <p className="channel-flash" role="status" aria-label={t(flash!.dir > 0 ? "player.flashUp" : "player.flashDown", { channel: `${flashChannel.displayNumber} ${flashChannel.displayName}` })}>
           <span aria-hidden="true">{flash!.dir > 0 ? "▲" : "▼"}</span>
           <strong>{flashChannel.displayNumber}</strong>
@@ -866,7 +872,7 @@ export function LivePlayer({
           {mode === "full" ? syncHeard : ""}
         </span>
       }
-      loading={tuning ? <TuningCard channel={channel} show={airing?.title} art={airing?.imageUrl ? `/media/art/airing/${airing.id}?w=960` : ""} mini={mode === "mini"} lining={syncing} /> : null}
+      loading={tuning ? <TuningCard channel={channel} show={airing?.title} art={airing?.imageUrl ? `/media/art/airing/${airing.id}?w=960` : ""} mini={mode === "mini"} adjustment={adjustment} members={sync.members} /> : null}
       tools={
         <>
           <CastButton appId={server?.castAppId ?? ""} channelId={channel.id} playlist={stream.session?.playlist ?? ""} room={room} title={airing?.title || channel.displayName} subtitle={channel.displayName} />
@@ -1135,8 +1141,13 @@ export function LivePlayer({
                   type="checkbox"
                   checked={opts.sync}
                   onChange={(e) => {
-                    setOpts((o) => ({ ...o, sync: e.target.checked }));
-                    if (e.target.checked) setDetached(false);
+                    const checked = e.target.checked;
+                    setOpts((o) => ({ ...o, sync: checked }));
+                    if (checked) setDetached(false);
+                    else if (syncHolding) {
+                      stream.releaseSync();
+                      void videoRef.current?.play().catch(() => undefined);
+                    }
                   }}
                 />
                 <span>{t("player.syncWith")}</span>
@@ -1370,14 +1381,16 @@ function useFirstFrame(videoRef: RefObject<HTMLVideoElement | null>, key: string
   return readyKey !== key;
 }
 
-function TuningCard({ channel, show, art, mini, lining }: { channel: Channel; show?: string; art: string; mini: boolean; lining: boolean }) {
+function TuningCard({ channel, show, art, mini, adjustment, members }: {
+  channel: Channel; show?: string; art: string; mini: boolean; adjustment?: SyncStatus["adjustment"]; members: number;
+}) {
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
     const started = performance.now();
     const id = window.setInterval(() => setElapsed(performance.now() - started), 500);
     return () => window.clearInterval(id);
   }, [channel.id]);
-  const step = tuneStepId(elapsed, lining);
+  const step = tuneStepId(elapsed);
   return (
     <div className={mini ? "tuning mini" : "tuning"} role="status" aria-live="polite">
       {art ? <span className="tuning-art" aria-hidden="true" style={{ backgroundImage: `url(${art})` }} /> : null}
@@ -1386,7 +1399,9 @@ function TuningCard({ channel, show, art, mini, lining }: { channel: Channel; sh
           {channel.displayNumber} <span>{channel.displayName}</span>
         </p>
         {show && show !== channel.displayName ? <p className="tuning-show">{show}</p> : null}
-        {mini ? null : (
+        {mini ? null : adjustment ? (
+          <SyncProgress adjustment={adjustment} members={members} inline />
+        ) : (
           <>
             <span className="tuning-bar" aria-hidden="true" />
             <p className="tuning-step">{t(step)}</p>
