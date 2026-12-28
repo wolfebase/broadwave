@@ -26,6 +26,7 @@ export const multiviewUiMessages = {
   "mv.record": "Record",
   "mv.recordOn": "Record {title} on {channel}",
   "mv.fullScreen": "Full screen",
+  "mv.exitFullScreen": "Exit full screen",
   "mv.and": "and",
   "mv.redZone": "Red zone",
   "mv.powerPlay": "Power play",

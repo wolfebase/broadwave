@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.20.4 — 2026-12-27
+
+### Fixed
+
+- In Safari on iPhone, tap Full screen or double-tap the middle of the picture to open the native video player. If the browser blocks fullscreen, the player expands to fill the tab.
+- On phones, the main playback controls stay within reach around screen cutouts and the home indicator, even in landscape.
+- In Multiview, expand one game with its sound and return to the same lineup. Compact layout buttons leave more room for the games.
+
 ## 0.20.3 — 2026-12-20
 
 ### Changed

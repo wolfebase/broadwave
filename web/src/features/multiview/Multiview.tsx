@@ -16,8 +16,10 @@ import { bind } from "../../i18n/runtime.ts";
 import { addMosaic, mosaicKey, mosaicShareMax, sharedMosaics } from "../../lib/mosaic";
 import { copy } from "../../strings";
 import type { Channel, MultiviewPlan } from "../../types";
-import { CloseIcon, VolumeIcon } from "../../ui/icons";
+import { CloseIcon, CollapseIcon, ExpandIcon, VolumeIcon } from "../../ui/icons";
 import { LiveFrame } from "../../ui/LiveFrame";
+import { applySound } from "../player/extras";
+import { useFullscreen } from "../player/useFullscreen";
 import { shownOutage } from "../player/outage";
 import { pageFitsTiles, StartGate } from "../player/quietStart";
 import { useLiveStream } from "../player/useLiveStream";
@@ -32,6 +34,14 @@ import { mvMessages } from "../../i18n/messages/mv";
 import "./multiview.css";
 
 const t = bind({ ...mvMessages, ...multiviewUiMessages });
+
+const layoutShape: Record<MvLayout, string> = {
+  "2up": "M2 4h9v16H2z M13 4h9v16h-9z",
+  "1+2": "M2 4h12v16H2z M16 4h6v7h-6z M16 13h6v7h-6z",
+  "1+3": "M2 4h12v16H2z M16 4h6v4h-6z M16 10h6v4h-6z M16 16h6v4h-6z",
+  quad: "M2 4h9v7H2z M13 4h9v7h-9z M2 13h9v7H2z M13 13h9v7h-9z",
+  pip: "M2 4h20v7H11v9H2z M13 13h9v7h-9z",
+};
 
 function pressedAt() {
   return Date.now();
@@ -91,6 +101,11 @@ export function Multiview() {
   const [plan, setPlan] = useState<MultiviewPlan | null>(null);
   const [planFor, setPlanFor] = useState("");
   const [menu, setMenu] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const expandTile = useCallback((active: boolean) => {
+    setExpanded(active);
+    if (active) setMenu(false);
+  }, []);
   const [hint, setHint] = useState(() => localStorage.getItem("broadwave-mv-hint-seen") !== "1");
   const heard = useCallback(() => {
     setHint((on) => {
@@ -256,7 +271,7 @@ export function Multiview() {
 
   useEffect(() => {
     if (holdRef.current !== 0 && Date.now() - holdRef.current < 120_000) return;
-    if (!autoChannel || autoChannel === focus) return;
+    if (expanded || !autoChannel || autoChannel === focus) return;
     const q = new URLSearchParams();
     if (fixed) q.set("fixed", "1");
     q.set("ch", chKey);
@@ -266,7 +281,7 @@ export function Multiview() {
     const kept = fromStillOn(parseIds(fromKey), parseIds(chKey), allChannels);
     if (kept.length) q.set("from", kept.join(","));
     navigate(`/multiview?${q}`, true);
-  }, [autoChannel, focus, chKey, layout, guide, fromKey, allChannels, fixed]);
+  }, [autoChannel, focus, chKey, layout, guide, fromKey, allChannels, fixed, expanded]);
 
   function go(next: { ch?: number[]; layout?: MvLayout; focus?: number; add?: boolean; fixed?: boolean }, replace = true) {
     const q = new URLSearchParams();
@@ -352,6 +367,14 @@ export function Multiview() {
     const k = canonicalKey(event);
     const target = event.target;
     const control = target instanceof Element && target.closest("button, a[href], input, select, textarea");
+    if (expanded && k !== " ") {
+      if (k === "Escape" || k === "Backspace") {
+        event.preventDefault();
+        event.stopPropagation();
+        event.currentTarget.querySelector<HTMLButtonElement>(".mv-cell[data-expanded] .mv-expand")?.click();
+      }
+      return;
+    }
     if (k === "Escape" || k === "Backspace") {
       event.preventDefault();
       event.stopPropagation();
@@ -487,7 +510,7 @@ export function Multiview() {
   }, [soundTo]);
 
   return (
-    <section className="mv" tabIndex={0} onKeyDown={onKey} aria-label={layoutLabel(layout)} data-fits={fits ? "1" : "0"} data-slots={slots ?? ""} data-pictures={pictures.size} data-tiles={ordered.length}>
+    <section className="mv" data-expanded={expanded || undefined} tabIndex={0} onKeyDown={onKey} aria-label={layoutLabel(layout)} data-fits={fits ? "1" : "0"} data-slots={slots ?? ""} data-pictures={pictures.size} data-tiles={ordered.length}>
       <header className="mv-top">
         <button type="button" className="glass-icon" aria-label={t("mv.back")} onClick={() => (focused ? player.open(focused) : navigate("/guide"))}>
           <CloseIcon />
@@ -576,6 +599,7 @@ export function Multiview() {
             menu={menu && channel.id === (focused?.id ?? 0)}
             onFocus={() => focusManual(channel.id)}
             onHeard={heard}
+            onExpanded={expandTile}
             onRemove={() => remove(channel.id)}
             onFailed={markFailed}
             onPicture={notePicture}
@@ -604,8 +628,9 @@ export function Multiview() {
       </div>
       <div className="mv-bottom" role="toolbar" aria-label={t("mv.layout")}>
         {layoutChoices.map((item) => (
-          <button key={item.id} type="button" className={layout === item.id ? "btn primary" : "btn"} aria-pressed={layout === item.id} onClick={() => go({ layout: item.id })}>
-            {item.label}
+          <button key={item.id} type="button" className={layout === item.id ? "btn mv-layout primary" : "btn mv-layout"} aria-label={item.label} title={item.label} aria-pressed={layout === item.id} onClick={() => go({ layout: item.id })}>
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d={layoutShape[item.id]} /></svg>
+            <span>{item.label}</span>
           </button>
         ))}
         <button type="button" className={guide ? "btn primary" : "btn"} aria-pressed={guide} onClick={() => go({ add: !guide })}>
@@ -646,6 +671,7 @@ function Tile({
   menu,
   onFocus,
   onHeard,
+  onExpanded,
   onRemove,
   onRecord,
   onFailed,
@@ -666,6 +692,7 @@ function Tile({
   menu: boolean;
   onFocus: () => void;
   onHeard: () => void;
+  onExpanded: (active: boolean) => void;
   onRemove: () => void;
   onRecord: () => void;
   onFailed: (id: number, failed: boolean) => void;
@@ -674,7 +701,14 @@ function Tile({
   gate: StartGate;
   standIn: boolean;
 }) {
+  const tileRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const full = useFullscreen(tileRef, videoRef);
+  useLayoutEffect(() => {
+    if (!full.active) return;
+    onExpanded(true);
+    return () => onExpanded(false);
+  }, [full.active, onExpanded]);
   const showedRef = useRef(false);
   const [handed] = useState(() => takeHandoff(channel.id));
   const [showedPicture, setShowedPicture] = useState(false);
@@ -737,9 +771,26 @@ function Tile({
     hear();
     return () => video.removeEventListener("playing", hear);
   }, [focused, onHeard]);
+  function listen() {
+    // Safari may have started the selected tile muted. A second tap does not
+    // change focus, so use this gesture to restore the saved sound level.
+    const video = videoRef.current;
+    if (focused && video?.muted) {
+      applySound(video);
+      if (video.paused) void video.play().catch(() => undefined);
+    }
+    onFocus();
+  }
+
+  function toggleFull() {
+    if (!full.active) listen();
+    full.toggle();
+  }
+
+  const label = full.active ? t("mv.exitFullScreen") : t("mv.fullScreen");
   return (
-    <div className="mv-cell" onClick={onFocus}>
-    <div className={focused ? "mv-tile focused" : "mv-tile"} role="group" tabIndex={pointed ? 0 : -1} data-channel={channel.id} aria-label={`${channel.displayNumber} ${channel.displayName}${focused ? t("mv.soundOn") : ""}${standIn ? `. ${copy.player.encrypted}` : ""}`}>
+    <div className="mv-cell" data-expanded={full.active || undefined} onClick={listen}>
+    <div ref={tileRef} className={focused ? "mv-tile focused" : "mv-tile"} role="group" tabIndex={pointed ? 0 : -1} data-channel={channel.id} aria-label={`${channel.displayNumber} ${channel.displayName}${focused ? t("mv.soundOn") : ""}${standIn ? `. ${copy.player.encrypted}` : ""}`}>
       <video ref={videoRef} className="mv-video" autoPlay playsInline data-channel={channel.id} />
       <div className="mv-meta">
         <span>{channel.displayNumber}</span>
@@ -768,6 +819,17 @@ function Tile({
           </button>
         </div>
       ) : null}
+      {/* Small, silent tiles need to gain audio focus before going full screen. */}
+      {full.active || (!stream.error && !menu && (equal || focused)) ? (
+        <button
+          type="button"
+          className="glass-icon mv-expand"
+          aria-label={actionName(label, `${channel.displayNumber} ${channel.displayName}`)}
+          onClick={(event) => { event.stopPropagation(); toggleFull(); }}
+        >
+          {full.active ? <CollapseIcon /> : <ExpandIcon />}
+        </button>
+      ) : null}
       {menu ? (
         <div className="mv-menu" role="menu" aria-label={`${channel.displayNumber} ${channel.displayName}`}>
           <button type="button" role="menuitem" className="btn" aria-label={actionName(t("mv.makeBig"), `${channel.displayNumber} ${channel.displayName}`)} onClick={(e) => { e.stopPropagation(); makeBig(); }}>{t("mv.makeBig")}</button>
@@ -778,11 +840,7 @@ function Tile({
             role="menuitem"
             className="btn"
             aria-label={actionName(t("mv.fullScreen"), `${channel.displayNumber} ${channel.displayName}`)}
-            onClick={(e) => {
-              e.stopPropagation();
-              const el = e.currentTarget.closest(".mv-tile");
-              void el?.requestFullscreen?.().catch(() => undefined);
-            }}
+            onClick={(e) => { e.stopPropagation(); toggleFull(); }}
           >
             {t("mv.fullScreen")}
           </button>
