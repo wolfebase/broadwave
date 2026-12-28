@@ -316,3 +316,133 @@ html:root[data-layout="tv"] section.mv:focus-visible {
 .mv-add:hover {
   background: rgba(255, 255, 255, 0.1);
 }
+
+/* A phone can rotate without changing the saved layout or restarting the tiles. */
+@media (orientation: landscape) {
+  .mv-grid.stacked[data-layout="2up"] {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr;
+  }
+}
+
+.mv .mv-expand {
+  display: none;
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  width: 44px;
+  height: 44px;
+  background: var(--color-scrim);
+  touch-action: manipulation;
+}
+
+@media (orientation: portrait) {
+  .mv-grid.stacked[data-layout="2up"] {
+    grid-template-rows: repeat(2, min(calc(50% - 3px), calc((100cqw - 20px) * 9 / 16)));
+    align-content: center;
+  }
+}
+
+.mv-layout svg { display: none; }
+
+@media (pointer: coarse), (max-width: 760px) {
+  html:not(.layout-tv) .mv .mv-expand { display: inline-grid; }
+  .mv-meta {
+    max-width: calc(100% - 64px);
+    padding: var(--space-1) var(--space-2);
+    gap: var(--space-1);
+    font-size: var(--type-caption-size);
+  }
+  .mv-audio {
+    display: inline-flex;
+    font-size: 0;
+    margin: 0;
+  }
+  .mv-audio svg { font-size: var(--type-body-size); }
+  .mv-grid:not([data-layout="pip"]) {
+    padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+  }
+  .mv-guide {
+    padding-inline: max(14px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right));
+    padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
+  }
+  .mv-bottom {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    flex-shrink: 0;
+    gap: var(--space-1);
+    justify-content: safe center;
+    padding-inline: max(var(--space-2), env(safe-area-inset-left)) max(var(--space-2), env(safe-area-inset-right));
+  }
+  .mv-layout span { display: none; }
+  .mv-layout svg { display: block; }
+  .mv-bottom .btn.mv-layout {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+  .mv-top .btn,
+  .mv-bottom .btn {
+    flex: none;
+    padding-inline: var(--space-3);
+    font-size: var(--type-body-size);
+    min-height: 44px;
+  }
+  .mv-top .glass-icon { width: 44px; height: 44px; }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .mv-top h1,
+  .mv-frame { display: none; }
+  .mv-top { padding-bottom: var(--space-1); }
+  .mv-bottom { padding-top: var(--space-1); }
+}
+
+/* Make the selected tile fill the grid in-place, even when native fullscreen
+   is unavailable. Moving the video to a portal would interrupt its stream. */
+.mv[data-expanded] > :not(.mv-fit),
+.mv[data-expanded] .mv-cell:not([data-expanded]) {
+  visibility: hidden;
+}
+
+.mv[data-expanded] .mv-fit {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+}
+
+.mv[data-expanded] .mv-fit .mv-grid {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+}
+
+.mv[data-expanded] .mv-grid .mv-cell[data-expanded] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.mv[data-expanded] .mv-grid .mv-cell[data-expanded] .mv-tile {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  aspect-ratio: auto;
+  outline: none;
+}
+
+.mv[data-expanded] .mv-video { object-fit: contain; }
+.mv[data-expanded] .mv-meta { display: none; }
+.mv[data-expanded] .mv-expand {
+  display: inline-grid;
+  top: max(var(--space-3), env(safe-area-inset-top));
+  right: max(var(--space-3), env(safe-area-inset-right));
+}
+
+@media (max-width: 359px) {
+  .mv-bottom { gap: 0; padding-inline: 0; }
+  .mv-bottom .btn:not(.mv-layout) { padding-inline: var(--space-2); }
+}
