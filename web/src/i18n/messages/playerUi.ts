@@ -23,6 +23,8 @@ export const playerUiMessages = {
   "player.mute": "Mute",
   "player.pip": "Picture in picture",
   "player.fullScreen": "Full screen",
+  "player.backToPlayer": "Back to player",
+  "player.exitFullScreen": "Exit full screen",
   "player.options": "Options",
   "player.backBrowsing": "Back to browsing",
   "player.reconnecting": "Reconnecting…",

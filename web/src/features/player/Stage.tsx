@@ -5,12 +5,13 @@ import { bind } from "../../i18n/runtime.ts";
 import { dismissesLayer } from "../../lib/dialogFocus";
 import { canonicalKey } from "../../lib/tvKey";
 import { optionArrow, optionRows } from "../../lib/optionArrow";
-import { BackIcon, CloseIcon, ExpandIcon, PauseIcon, PipIcon, PlayIcon, VolumeIcon } from "../../ui/icons";
+import { BackIcon, CloseIcon, CollapseIcon, ExpandIcon, PauseIcon, PipIcon, PlayIcon, VolumeIcon } from "../../ui/icons";
 import { playerControls, playerTabTarget } from "./focusCycle";
 import { shownOutage } from "./outage";
 import { tvPictureEnter } from "./keys";
 import { swallowWakeClick } from "./startOver";
 import { classifyTouch, seeksOnTap, swipeStep, tapZone, touchEcho, type TapZone } from "./gestures";
+import { useFullscreen } from "./useFullscreen";
 import "./player.css";
 
 const t = bind(playerUiMessages);
@@ -127,7 +128,8 @@ export function Stage({
     const timer = window.setTimeout(() => setRipple(null), 650);
     return () => window.clearTimeout(timer);
   }, [ripple]);
-  const portrait = usePortrait(mode === "full" && below != null);
+  const screen = useFullscreen(root, videoRef);
+  const portrait = usePortrait(mode === "full" && below != null && !screen.active);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -221,13 +223,6 @@ export function Stage({
     else video.pause();
   }
 
-  function fullscreen() {
-    const el = root.current;
-    if (!el) return;
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void el.requestFullscreen?.().catch(() => undefined);
-  }
-
   function pip() {
     const video = videoRef.current;
     if (!video) return;
@@ -262,6 +257,12 @@ export function Stage({
     if (kind !== "tap") return;
     const box = event.currentTarget.getBoundingClientRect();
     const zone = tapZone(event.clientX - box.left, box.width);
+    if (zone === "center" && lastTap.current?.zone === zone && at - lastTap.current.at <= 320) {
+      lastTap.current = null;
+      setTimedIdle(false);
+      screen.toggle();
+      return;
+    }
     if (seeksOnTap(lastTap.current, at, zone)) {
       // The first tap of the pair showed or hid the chrome. Put it back.
       const wasIdle = lastTap.current!.idle;
@@ -284,6 +285,7 @@ export function Stage({
   return (
     <section
       ref={root}
+      data-fullscreen={screen.active || undefined}
       className={mode === "mini" ? "stage mini" : `stage${idle ? " idle" : ""}${portrait ? " portrait" : ""}`}
       tabIndex={mode === "mini" ? -1 : 0}
       onKeyDown={
@@ -351,6 +353,12 @@ export function Stage({
                   return;
                 }
               }
+              if (screen.active && dismissesLayer(event.key, event.target, event.keyCode)) {
+                event.preventDefault();
+                event.stopPropagation();
+                screen.exit();
+                return;
+              }
               onKeyDown?.(event);
             }
       }
@@ -375,7 +383,7 @@ export function Stage({
           toggle();
         }}
         onDoubleClick={() => {
-          if (!touchEcho(lastTouch.current, performance.now())) fullscreen();
+          if (!touchEcho(lastTouch.current, performance.now())) screen.toggle();
         }}
       />
       {loading && !error ? loading : null}
@@ -414,7 +422,7 @@ export function Stage({
       {mode === "full" ? (
       <div className="stage-hud">
         <header className="stage-top" inert={idle ? true : undefined}>
-          <button type="button" className="glass-icon" onClick={onBack} aria-label={backLabel}>
+          <button type="button" className="glass-icon" onClick={screen.active ? screen.exit : onBack} aria-label={screen.active ? t("player.backToPlayer") : backLabel}>
             <BackIcon />
           </button>
           <div className="stage-title">
@@ -494,7 +502,14 @@ export function Stage({
               </span>
             )}
             <span className="transport-gap" />
-            {tools}
+            <div className="transport-tools">
+              {tools}
+              {document.pictureInPictureEnabled ? (
+                <button type="button" className="glass-icon" data-pip="" onClick={pip} aria-label={t("player.pip")}>
+                  <PipIcon />
+                </button>
+              ) : null}
+            </div>
             <button
               type="button"
               className="glass-icon"
@@ -509,13 +524,8 @@ export function Stage({
             >
               <VolumeIcon muted={muted} />
             </button>
-            {"pictureInPictureEnabled" in document ? (
-              <button type="button" className="glass-icon" onClick={pip} aria-label={t("player.pip")}>
-                <PipIcon />
-              </button>
-            ) : null}
-            <button type="button" className="glass-icon" onClick={fullscreen} aria-label={t("player.fullScreen")}>
-              <ExpandIcon />
+            <button type="button" className="glass-icon" data-fullscreen-toggle="" onClick={screen.toggle} aria-label={screen.active ? t("player.exitFullScreen") : t("player.fullScreen")}>
+              {screen.active ? <CollapseIcon /> : <ExpandIcon />}
             </button>
             {more ? (
               <button ref={optionsRef} type="button" className={open ? "text-btn on" : "text-btn"} data-options onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-controls={open && !moreAside ? "player-options" : undefined}>

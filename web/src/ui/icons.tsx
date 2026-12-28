@@ -95,6 +95,11 @@ export const ExpandIcon = (p: P) => (
     <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
   </Base>
 );
+export const CollapseIcon = (p: P) => (
+  <Base {...p}>
+    <path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5" />
+  </Base>
+);
 export const PipIcon = (p: P) => (
   <Base {...p}>
     <rect x="3" y="5" width="18" height="14" rx="2.5" />
