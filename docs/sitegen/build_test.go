@@ -78,7 +78,7 @@ func TestSiteBuildsTheGuide(t *testing.T) {
 		"sync.html":                      {"Whole-Home Sync", "Watch together", "Back in sync", "nobody has joined"},
 		"remote.html":                    {"Tailscale", "8477", "BROADWAVE_HOSTS", "Funnel", "Require a device to sign in", "8478", "/export/stream/", "can advertise a Tailscale address", "within about 20 seconds", "Join a home server", "Cloudflare tunnel", "Tunnel token", "Show a code instead", "not a page on another site"},
 		"troubleshooting.html":           {"isn't coming in", "Diagnostics", "No tuner answered yet", "more than 15 minutes", "do not show that line", "use that same line", "Looking…"},
-		"problems.html":                  {"HDHR_HOST", "BROADWAVE_HOSTS", "0.13.0", "HDHR4-2US", "Apple apps' Diagnostics do not", "use that same line", ".json file beside it", "froze live TV", "player's menu is Live delay"},
+		"problems.html":                  {"HDHR_HOST", "BROADWAVE_HOSTS", "0.13.0", "HDHR4-2US", "Apple apps' Diagnostics do not", "use that same line", ".json file beside it", "froze live TV", "choose Live delay in Settings", "double-tap the middle of the picture"},
 		"faq.html":                       {"antenna", "first two tuners", "no Roku app", "Sign in from a paired device.", "about 6 seconds", "Stopping in 8 min.", "Keep this much free", "HDHR4-2US", "03:30", "does not install tuner firmware", "While a channel is tuned", "it deletes none", "starts within two hours", "uses that device's clock"},
 		"security.html":                  {"BROADWAVE_HOSTS", securitySentence, "reference/security.html", "port 443", "does not look at HTTPS", "TheSportsDB key"},
 		"reference/tuners.html":          {"Search the network"},

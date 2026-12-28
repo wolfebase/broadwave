@@ -82,9 +82,13 @@ Before 0.12.15, a channel with no signal froze the other pictures, including the
 
 **The first play of a recording started over.** Before 0.13.0, on iPhone, iPad, and Apple TV, the first play started over while its playlist was still being built. Update to 0.13.0 or later.
 
+## Full screen on a phone
+
+In the browser, tap the four corners next to the sound button or double-tap the middle of the picture. Turn the phone sideways for a larger picture. In Safari on iPhone, tap the X to return to Broadwave. Tap Play if the channel paused. If a browser inside another app keeps its address bar visible, open Broadwave in Safari.
+
 ## Watching together
 
-The first screen on a channel sets its live delay. **Lowest** is the default and aims for about 6 seconds behind live. Choose **Balanced** for about 16 seconds or **Stable** for about 20 seconds if the connection struggles. Some channels and older players need the extra buffer even when you select Lowest. See [Whole-Home Sync](sync.md).
+The first screen on a channel sets its live delay. In the browser, open Options and choose Live delay while Whole-Home Sync is on. On iPhone, iPad, and Apple TV, choose Live delay in Settings to set the default. **Lowest** is the default and aims for about 6 seconds behind live. Choose **Balanced** for about 16 seconds or **Stable** for about 20 seconds if the connection struggles. Some channels and older players need the extra buffer even when you select Lowest. See [Whole-Home Sync](sync.md).
 
 Before 0.11.9, Apple TVs in one room could sit a third of a second apart and never meet. Update the app and the server to 0.11.9 or later.
 
