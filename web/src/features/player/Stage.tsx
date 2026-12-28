@@ -259,6 +259,8 @@ export function Stage({
     const zone = tapZone(event.clientX - box.left, box.width);
     if (zone === "center" && lastTap.current?.zone === zone && at - lastTap.current.at <= 320) {
       lastTap.current = null;
+      // The dock can move under this finger before Safari sends its click.
+      armWakeSwallow(wakeSwallow);
       setTimedIdle(false);
       screen.toggle();
       return;
@@ -575,6 +577,7 @@ function armWakeSwallow(slot: { current: (() => void) | null }) {
   let swallowTimer = 0;
   function cancel() {
     window.removeEventListener("click", listener, true);
+    window.removeEventListener("pointerdown", cancel, true);
     window.clearTimeout(swallowTimer);
     if (slot.current === cancel) slot.current = null;
   }
@@ -586,4 +589,5 @@ function armWakeSwallow(slot: { current: (() => void) | null }) {
   swallowTimer = window.setTimeout(cancel, 700);
   slot.current = cancel;
   window.addEventListener("click", listener, true);
+  window.addEventListener("pointerdown", cancel, true);
 }
