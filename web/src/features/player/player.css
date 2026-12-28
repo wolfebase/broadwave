@@ -1099,3 +1099,271 @@ html[data-cc-color="yellow"] video::cue {
 .layout-tv .transport .glass-icon[aria-label]:hover::after {
   content: none;
 }
+
+.transport-tools {
+  display: contents;
+}
+
+/* Landscape iPhones often use the desktop shell. Size the player by the viewport
+   and pointer, keeping the video edge to edge and the controls clear of cutouts. */
+@media (max-width: 760px), (pointer: coarse) and (max-width: 1366px) {
+  .stage:not(.mini) {
+    --edge: clamp(var(--space-1), 2vw, var(--space-3));
+    --left: max(var(--edge), env(safe-area-inset-left));
+    --right: max(var(--edge), env(safe-area-inset-right));
+    --top: max(var(--space-2), env(safe-area-inset-top));
+    --bottom: max(var(--space-2), env(safe-area-inset-bottom));
+    --tap: 44px;
+    height: 100dvh;
+    overscroll-behavior: contain;
+  }
+
+  .stage.portrait .stage-screen {
+    overflow: hidden;
+  }
+
+  .stage:not(.portrait) .stage-hud {
+    z-index: 3;
+    background:
+      linear-gradient(to bottom, var(--color-scrim), transparent 36%),
+      linear-gradient(to top, var(--color-scrim), transparent 36%);
+  }
+
+  .stage:not(.mini) .stage-top {
+    padding: var(--top) var(--right) var(--space-1) var(--left);
+    gap: var(--space-2);
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+
+  /* Play stays available in the dock when a panel covers the picture. */
+  .stage:not(.portrait):has(.stage-more, .info-panel, .mini-guide, .player-note) .stage-fab {
+    display: none;
+  }
+
+  .stage:not(.portrait) .stage-title {
+    flex: 1;
+    order: initial;
+  }
+
+  .stage:not(.portrait) .stage-title :is(h2, p) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.2;
+  }
+
+  .stage:not(.portrait) .stage-title h2 {
+    font-size: var(--type-headline-size);
+  }
+
+  .stage:not(.mini) :is(.glass-icon, .transport-play, .live-pill, .sync-pill, .text-btn, .record-btn, .seg, .btn) {
+    min-height: var(--tap);
+    min-width: var(--tap);
+    touch-action: manipulation;
+  }
+
+  .stage:not(.mini) :is(.live-pill, .sync-pill) {
+    padding-inline: var(--space-2);
+    font-size: var(--type-caption-size);
+  }
+
+  .stage:not(.mini) .stage-dock {
+    flex: none;
+    margin-inline: var(--left) var(--right);
+    padding: 0 var(--edge) var(--space-2);
+    border-radius: var(--radius-lg);
+    grid-template-columns: repeat(3, var(--tap)) minmax(0, 1fr) repeat(2, var(--tap)) auto;
+    gap: 0 var(--space-1);
+    align-items: center;
+  }
+
+  .stage:not(.portrait) .stage-dock {
+    margin-bottom: var(--bottom);
+  }
+
+  /* The clock shares the scrubber row. Only secondary controls scroll,
+     so the fullscreen button stays put when the channel tools change. */
+  .stage .transport {
+    display: contents;
+  }
+
+  .stage .scrub-wrap {
+    grid-column: 1 / 5;
+    height: var(--tap);
+    margin-inline: var(--space-2);
+  }
+
+  .stage .scrub {
+    min-width: 0;
+    height: var(--tap);
+    padding: 19px 0;
+    background-clip: content-box;
+    touch-action: pan-y;
+  }
+
+  .stage .scrub-marks span {
+    top: 19px;
+  }
+
+  .stage :is(.time-read, .live-time) {
+    grid-area: 1 / 5 / 2 / -1;
+    justify-self: end;
+    font-size: var(--type-caption-size);
+    margin-inline: 0 var(--space-1);
+    white-space: nowrap;
+  }
+
+  .stage .live-time .go-live {
+    min-height: var(--tap);
+  }
+
+  .stage .transport-play {
+    width: var(--tap);
+    height: var(--tap);
+  }
+
+  .transport > .text-btn {
+    padding-inline: var(--space-1);
+    font-size: var(--type-footnote-size);
+  }
+
+  .stage .transport-gap,
+  .stage .transport-tools:empty {
+    display: none;
+  }
+
+  .transport > .glass-icon:not([data-fullscreen-toggle]) {
+    grid-column: 5;
+  }
+
+  .stage .transport .glass-icon[data-fullscreen-toggle] {
+    grid-column: 6;
+    background: var(--accent-fill);
+    color: var(--color-on-accent);
+  }
+
+  .transport [data-options] {
+    grid-column: 7;
+  }
+
+  .transport-tools {
+    display: flex;
+    align-items: center;
+    justify-content: safe center;
+    gap: var(--space-1);
+    grid-area: 2 / 4;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scroll-padding-inline: var(--space-1);
+    padding: var(--space-1);
+  }
+
+  .transport-tools > * {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .transport-tools .channel-step {
+    gap: var(--space-1);
+  }
+
+  .transport .glass-icon[aria-label]:is(:hover, :focus-visible)::after {
+    content: none;
+  }
+
+  .stage-more {
+    grid-column: 1 / -1;
+    overflow: auto;
+    overscroll-behavior: contain;
+    max-height: calc(100dvh - var(--top) - var(--bottom) - 184px);
+    margin-top: var(--space-2);
+    padding: var(--space-2);
+  }
+
+  .stage-more :is(.option-actions, .sheet-actions) {
+    flex-wrap: wrap;
+  }
+
+  .stage-more .segmented {
+    border-radius: var(--radius-lg);
+  }
+
+  .stage .stage-hud > .player-note {
+    position: static;
+    transform: none;
+  }
+
+  .stage:not(.portrait) :is(.player-error, .player-note) {
+    min-height: 0;
+    position: relative;
+    overflow: auto;
+    padding: var(--space-1) var(--space-3);
+  }
+
+  .stage:not(.mini) :is(.mini-guide, .info-panel, .help-panel) {
+    max-width: calc(100% - var(--left) - var(--right));
+    top: calc(var(--top) + 56px);
+    bottom: auto;
+    max-height: calc(100dvh - var(--top) - var(--bottom) - 64px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    z-index: 10;
+  }
+
+  .stage .mini-guide {
+    left: var(--left);
+  }
+
+  .stage .info-panel {
+    right: var(--right);
+  }
+
+  .stage .info-panel dd {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 520px) {
+  .stage:not(.mini) .stage-dock {
+    column-gap: 0;
+  }
+}
+
+@media (max-width: 760px) and (orientation: portrait), (max-width: 420px) {
+  .stage .transport-tools {
+    grid-area: 3 / 1 / 4 / -1;
+    margin-top: var(--space-1);
+  }
+
+  .stage.portrait .transport-tools {
+    flex-wrap: wrap;
+  }
+
+  .stage .stage-more {
+    max-height: max(80px, calc(100dvh - var(--top) - var(--bottom) - 248px));
+  }
+
+  /* The header already offers Go Live. Keep its clock on the scrubber. */
+  .stage .live-time .go-live {
+    display: none;
+  }
+}
+
+@media (max-width: 420px), (max-height: 480px) and (pointer: coarse) {
+  /* Keep the record indicator and the accessible name. A full label here
+     would push picture-in-picture halfway off an iPhone screen. */
+  .stage .transport-tools .record-btn {
+    font-size: 0;
+    gap: 0;
+    padding-inline: 0;
+    justify-content: center;
+  }
+
+  .stage .record-btn svg {
+    width: var(--space-6);
+    height: var(--space-6);
+  }
+}
