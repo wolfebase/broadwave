@@ -63,19 +63,31 @@ test("captions turned on follow the picture and go when turned off", async ({ pa
   // Behind live, segments never fetched at the join are fetched and placed.
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime), { timeout: 60_000, intervals: [2_000] }).toBeGreaterThan(45);
   const before = await video.evaluate((el: HTMLVideoElement) => el.currentTime);
+  // A tick can place both rewound and near-live segments. The last marker
+  // alone can miss the segment at the playhead, even within a single tick.
+  const rewind = await video.evaluateHandle((el: HTMLVideoElement) => {
+    const starts: number[] = [];
+    const observer = new MutationObserver((changes) => {
+      const marks = changes.slice(1).map((change) => change.oldValue);
+      for (const mark of [...marks, el.dataset.captionSegment]) {
+        if (mark) starts.push(Number(mark.split(" ")[1]));
+      }
+    });
+    observer.observe(el, { attributes: true, attributeFilter: ["data-caption-segment"], attributeOldValue: true });
+    return { starts, observer, el };
+  });
   const back = page.getByRole("button", { name: "Back 15 seconds" });
   for (let i = 0; i < 3; i++) await back.click();
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime), { timeout: 10_000 }).toBeLessThan(before - 25);
   await expect
     .poll(
-      () =>
-        video.evaluate((el: HTMLVideoElement, was: number) => {
-          const at = Number((el.dataset.captionSegment ?? "").split(" ")[1]);
-          return at < was - 20 && Math.abs(at - el.currentTime) < 15;
-        }, before),
+      () => rewind.evaluate(({ starts, el }, was) =>
+        starts.some((at) => at < was - 20 && Math.abs(at - el.currentTime) < 15), before),
       { timeout: 20_000 },
     )
     .toBe(true);
+  await rewind.evaluate(({ observer }) => observer.disconnect());
+  await rewind.dispose();
 
   await row.getByRole("button", { name: "Off" }).click();
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => Array.from(el.textTracks).find((t) => t.label === "English CC")?.mode)).toBe("disabled");
