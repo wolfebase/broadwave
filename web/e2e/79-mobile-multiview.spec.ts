@@ -40,3 +40,28 @@ test("a touch viewer can enlarge either game, rotate and return to the same two 
   await expect(second).toBeVisible();
   await expect(first).toHaveClass(/focused/);
 });
+
+test("a busy tuner during handoff recovers without another tap", async ({ page }) => {
+  const { channels } = JSON.parse(readFileSync(new URL(".run/runtime.json", import.meta.url), "utf8")) as {
+    channels: { id: number; name: string }[];
+  };
+  const left = channels.find((c) => c.name === "KBWV")!.id;
+  const right = channels.find((c) => c.name === "WTST")!.id;
+  expect((await page.request.put("/api/v1/settings", { data: { setupComplete: "1" } })).ok()).toBe(true);
+  let plans = 0;
+  await page.route("**/api/v1/multiview/plan", async (route) => {
+    const busy = ++plans === 1;
+    await route.fulfill({ json: {
+      playable: (busy ? [left] : [left, right]).map((channelId) => ({ channelId, frequencyHz: 0, shared: false })),
+      blocked: busy ? [{ channelId: right, reason: "Both tuners are busy.", holders: ["4.1", "4.1 KBWV"] }] : [],
+      tunersNeeded: 2,
+      tunersFree: 0,
+    } });
+  });
+  await page.goto(`/multiview?ch=${left},${right}&layout=2up&focus=${right}`);
+  await expect(page.getByText("Both tuners are busy.")).toBeVisible({ timeout: 5000 });
+  const first = await page.locator(`.mv-tile[data-channel="${left}"] video`).elementHandle();
+  await expect(page.locator(".mv-tile[data-channel]")).toHaveCount(2, { timeout: 6000 });
+  expect(await first!.evaluate((el) => el.isConnected)).toBe(true);
+  expect(plans).toBe(2);
+});

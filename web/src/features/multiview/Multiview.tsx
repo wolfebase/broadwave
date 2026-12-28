@@ -205,6 +205,7 @@ export function Multiview() {
     let dead = false;
     // A refresh can still be in flight when the next one starts. The later one wins.
     let ticket = 0;
+    let recheck: number | undefined;
     const load = () => {
       const mine = ++ticket;
       const finish = (result: { ok: true; plan: MultiviewPlan } | { ok: false }) => {
@@ -212,6 +213,11 @@ export function Multiview() {
         if (dead || !settled.apply) return;
         setPlan(settled.plan);
         setPlanFor(chKey);
+        // A single-player handoff can still occupy a tuner during the first snapshot.
+        // Check once after it settles, then keep the normal refresh interval.
+        if (mine === 1 && list.length > 1 && settled.plan?.blocked.length) {
+          recheck = window.setTimeout(load, 1500);
+        }
       };
       void planMultiview(list)
         .then((next) => finish({ ok: true, plan: next }))
@@ -221,6 +227,7 @@ export function Multiview() {
     const timer = window.setInterval(load, 20000);
     return () => {
       dead = true;
+      window.clearTimeout(recheck);
       window.clearInterval(timer);
     };
   }, [chKey]);
