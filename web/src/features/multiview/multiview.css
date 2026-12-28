@@ -448,6 +448,7 @@ html:root[data-layout="tv"] section.mv:focus-visible {
 }
 
 .mv[data-expanded] .mv-fit .mv-grid {
+  max-height: none;
   display: block;
   position: relative;
   width: 100%;
