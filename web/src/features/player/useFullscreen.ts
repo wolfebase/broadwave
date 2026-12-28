@@ -13,7 +13,7 @@ type Mode = "inline" | "element" | "video" | "window";
 /** Keep the same stream and video through rotation and the native Done button. */
 export function useFullscreen(root: RefObject<HTMLElement | null>, videoRef: RefObject<HTMLVideoElement | null>) {
   const [mode, setMode] = useState<Mode>("inline");
-  const attempt = useRef(0);
+  const attempt = useRef<symbol | null>(null);
 
   useEffect(() => {
     const video: Video | null = videoRef.current;
@@ -29,7 +29,7 @@ export function useFullscreen(root: RefObject<HTMLElement | null>, videoRef: Ref
     video?.addEventListener("webkitendfullscreen", end);
     video?.addEventListener("webkitpresentationmodechanged", presentation);
     return () => {
-      attempt.current++;
+      attempt.current = null;
       document.removeEventListener("fullscreenchange", onChange);
       video?.removeEventListener("webkitbeginfullscreen", begin);
       video?.removeEventListener("webkitendfullscreen", end);
@@ -38,7 +38,7 @@ export function useFullscreen(root: RefObject<HTMLElement | null>, videoRef: Ref
   }, [root, videoRef]);
 
   function exit() {
-    attempt.current++;
+    attempt.current = null;
     if (document.fullscreenElement && document.fullscreenElement === root.current) {
       void document.exitFullscreen().catch(() => undefined);
       return;
@@ -59,7 +59,8 @@ export function useFullscreen(root: RefObject<HTMLElement | null>, videoRef: Ref
     if (mode !== "inline") return exit();
     const el = root.current;
     if (!el) return;
-    const id = ++attempt.current;
+    const id = Symbol();
+    attempt.current = id;
     const nativeOrWindow = () => {
       if (id !== attempt.current || el !== root.current) return;
       const video: Video | null = videoRef.current;
